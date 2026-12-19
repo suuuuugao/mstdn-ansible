@@ -1,17 +1,13 @@
 ---
-- name: Install node packages
+- name: Install JavaScript packages using the release lockfile
   ansible.builtin.command:
-    cmd: "{{ item.cmd }}"
+    argv: ["{{ mastodon_app_yarn_bin }}", install, --immutable]
+    chdir: "{{ mastodon_app_path }}"
   environment:
     NODENV_ROOT: "{{ mastodon_app_anyenv_path }}/envs/nodenv"
     NODENV_SHELL: "bash"
   vars:
     ansible_become: true
     ansible_become_user: "{{ mastodon_app_user_name }}"
-  args:
-    chdir: "{{ mastodon_app_path }}"
-  loop:
-    - cmd: "{{ mastodon_app_anyenv_path }}/envs/nodenv/shims/yarn install"
   changed_when: "'YN0013' in __result.stdout or 'YN0007' in __result.stdout"
-  failed_when: false
   register: __result

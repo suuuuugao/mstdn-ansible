@@ -1,0 +1,78 @@
+---
+- name: Load offline release metadata
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/vars/releases.json"
+    name: _catalog
+
+- name: Read the installed Mastodon source version
+  ansible.builtin.slurp:
+    src: "{{ mastodon_app_path | default('/home/mastodon/live') }}/lib/mastodon/version.rb"
+  register: _version_source
+
+- name: Extract the three numerical components without running application code
+  vars:
+    _source: "{{ _version_source.content | b64decode }}"
+  ansible.builtin.set_fact:
+    _installed_tag: >-
+      v{{ _source | regex_findall('(?m)^ *def major\s+([0-9]+)\s+end') | first
+      }}.{{ _source | regex_findall('(?m)^ *def minor\s+([0-9]+)\s+end') | first
+      }}.{{ _source | regex_findall('(?m)^ *def patch\s+([0-9]+)\s+end') | first }}
+
+- name: Require known stable versions
+  ansible.builtin.assert:
+    that:
+      - _installed_tag in _catalog.mastodon_releases
+      - mastodon_app_version is defined
+      - mastodon_app_version in _catalog.mastodon_releases
+    fail_msg: "Check installed {{ _installed_tag }} and target {{ mastodon_app_version | default('unset') }} against docs/releases.md"
+
+- name: Reject downgrades before modifying the checkout
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_version[1:] is version(_installed_tag[1:], '>=', version_type='semver')
+    fail_msg: "Refusing downgrade from {{ _installed_tag }} to {{ mastodon_app_version }}"
+
+- name: Show target requirements
+  ansible.builtin.debug:
+    msg:
+      installed_source: "{{ _installed_tag }}"
+      target: "{{ mastodon_app_version }}"
+      requirements: "{{ _catalog.mastodon_releases[mastodon_app_version] }}"
+      official_notes: "https://github.com/mastodon/mastodon/releases/tag/{{ mastodon_app_version }}"
+
+- name: List the release notes to review in numerical order
+  vars:
+    release: "{{ _catalog.mastodon_releases[item] }}"
+    _tags: "{{ _catalog.mastodon_releases.keys() | list }}"
+    _review: "{{ _tags[_tags.index(_installed_tag) + 1:_tags.index(mastodon_app_version) + 1] }}"
+  ansible.builtin.debug:
+    msg: >-
+      {{ item }} {{ 'Security' if release.security else '' }}
+      {{ release.mentions | join(', ') }}
+      https://github.com/mastodon/mastodon/releases/tag/{{ item }}
+  loop: "{{ _review }}"
+  when: release.date <= _catalog.mastodon_releases[mastodon_app_version].date
+
+- name: Inspect runtime paths used by the update roles
+  vars:
+    _anyenv: "{{ mastodon_app_anyenv_path | default('/home/mastodon/.anyenv') }}"
+    _rbenv: "{{ mastodon_app_rbenv_root | default(_anyenv ~ '/envs/rbenv') }}"
+    _ruby: "{{ _catalog.mastodon_releases[mastodon_app_version].ruby }}"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  loop:
+    - "{{ _rbenv }}/shims/bundle"
+    - "{{ _rbenv }}/versions/{{ _ruby }}/bin/ruby"
+    - "{{ mastodon_app_yarn_bin | default(_anyenv ~ '/envs/nodenv/shims/yarn') }}"
+  register: _runtime_paths
+
+- name: Report unavailable update prerequisites
+  ansible.builtin.set_fact:
+    _missing_runtime: "{{ _runtime_paths.results | selectattr('stat.exists', 'equalto', false) | map(attribute='item') | list }}"
+
+- name: Show paths that need preparation before update
+  ansible.builtin.debug:
+    var: _missing_runtime

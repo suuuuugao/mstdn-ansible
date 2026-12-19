@@ -3,3 +3,6 @@ mastodon_app_path: /home/mastodon/live
 mastodon_app_anyenv_path: /home/mastodon/.anyenv
 mastodon_app_user_name: mastodon
 mastodon_app_environment: production
+
+mastodon_app_rbenv_root: "{{ mastodon_app_anyenv_path }}/envs/rbenv"
+mastodon_app_yarn_bin: "{{ mastodon_app_anyenv_path }}/envs/nodenv/shims/yarn"

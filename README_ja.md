@@ -20,3 +20,7 @@ ansible-playbook -i inventory.yml mastodon_setup.yml
 ```
 
 > **注意**: `mastodon-setup.yml`（旧モノリシック Playbook）は参照目的で `legacy/` へ退避済みです。
+
+## 運用
+
+[更新の事前確認](docs/upgrade.md) ・ [版ごとの更新メモ](docs/releases.md) ・ [稼働確認](roles/mastodon_healthcheck/README.md) ・ [変更履歴](CHANGELOG.md)

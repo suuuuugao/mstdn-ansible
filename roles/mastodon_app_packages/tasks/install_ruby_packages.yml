@@ -14,7 +14,7 @@
   ansible.builtin.command:
     cmd: "{{ item.cmd }}"
   environment:
-    RBENV_ROOT: "{{ mastodon_app_anyenv_path }}/envs/rbenv"
+    RBENV_ROOT: "{{ mastodon_app_rbenv_root }}"
     RBENV_SHELL: "bash"
   vars:
     ansible_become: true
@@ -22,5 +22,5 @@
   args:
     chdir: "{{ mastodon_app_path }}"
   loop:
-    - cmd: "{{ mastodon_app_anyenv_path }}/envs/rbenv/shims/bundle install -j{{ __result_ruby_config.results[0].stdout }}"
+    - cmd: "{{ mastodon_app_rbenv_root }}/shims/bundle install -j{{ __result_ruby_config.results[0].stdout }}"
   changed_when: false

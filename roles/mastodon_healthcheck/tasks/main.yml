@@ -1,68 +1,86 @@
 ---
+- name: Validate health check settings
+  ansible.builtin.assert:
+    that:
+      - mastodon_healthcheck_db_mode in ['query', 'ready']
+      - mastodon_healthcheck_services | length > 0
+
 - name: Check systemd service status
   ansible.builtin.command:
-    cmd: systemctl is-active {{ item }}
+    argv: [systemctl, is-active, "{{ item }}"]
   loop: "{{ mastodon_healthcheck_services }}"
-  become: true
   register: _svc_status
   changed_when: false
   failed_when: false
+  check_mode: false
 
-- name: Report systemd service status
-  ansible.builtin.debug:
-    msg: "{{ item.item }}: {{ item.stdout | default('unknown') }}"
-  loop: "{{ _svc_status.results }}"
-  changed_when: false
-
-- name: Check PostgreSQL connectivity
+- name: Check PostgreSQL with a read-only query
   ansible.builtin.command:
-    cmd: psql -d {{ mastodon_healthcheck_db_name }} -c "SELECT 1;" -t
+    argv: [psql, -X, -w, -d, "{{ mastodon_healthcheck_db_name }}", -Atc, "SELECT 1;"]
+  environment:
+    PGCONNECT_TIMEOUT: "5"
   become: true
   become_user: "{{ mastodon_healthcheck_db_user }}"
-  register: _pg_check
+  register: _pg_query
   changed_when: false
   failed_when: false
+  check_mode: false
+  when: mastodon_healthcheck_db_mode == 'query'
 
-- name: Report PostgreSQL connectivity
-  ansible.builtin.debug:
-    msg: "PostgreSQL: {{ 'OK' if _pg_check.rc == 0 else 'FAILED (rc=' + (_pg_check.rc | string) + ')' }}"
+- name: Check PostgreSQL readiness without privilege escalation
+  ansible.builtin.command:
+    argv: [pg_isready, -t, "5", -U, "{{ mastodon_healthcheck_db_user }}", -d, "{{ mastodon_healthcheck_db_name }}"]
+  register: _pg_ready
   changed_when: false
+  failed_when: false
+  check_mode: false
+  when: mastodon_healthcheck_db_mode == 'ready'
 
 - name: Check Redis connectivity
   ansible.builtin.command:
-    cmd: redis-cli -h {{ mastodon_healthcheck_redis_host }} -p {{ mastodon_healthcheck_redis_port }} PING
+    argv: [redis-cli, -h, "{{ mastodon_healthcheck_redis_host }}", -p, "{{ mastodon_healthcheck_redis_port }}", PING]
   register: _redis_check
   changed_when: false
   failed_when: false
+  check_mode: false
 
-- name: Report Redis connectivity
-  ansible.builtin.debug:
-    msg: "Redis: {{ 'OK' if _redis_check.stdout == 'PONG' else 'FAILED (' + (_redis_check.stdout | default('no response')) + ')' }}"
-  changed_when: false
-
-- name: Check HTTP response
+- name: Check HTTP endpoints
   ansible.builtin.uri:
-    url: "{{ mastodon_healthcheck_http_url }}"
-    method: GET
-    status_code:
-      - 200
-      - 204
+    url: "{{ item }}"
+    status_code: [200, 204]
     timeout: 10
+    follow_redirects: none
+    use_proxy: false
+  loop: "{{ [mastodon_healthcheck_http_url] + mastodon_healthcheck_extra_urls }}"
   register: _http_check
   changed_when: false
   failed_when: false
+  check_mode: false
 
-- name: Report HTTP response
-  ansible.builtin.debug:
-    msg: "HTTP {{ mastodon_healthcheck_http_url }}: {{ 'OK (' + (_http_check.status | string) + ')' if _http_check.status is defined else 'FAILED' }}"
-  changed_when: false
+- name: Report all results before enforcing strict mode
+  vars:
+    _pg_ok: >-
+      {{ (_pg_ready.rc | default(-1) == 0) if mastodon_healthcheck_db_mode == 'ready'
+         else (_pg_query.rc | default(-1) == 0 and _pg_query.stdout | default('') == '1') }}
+    _redis_ok: "{{ _redis_check.rc | default(-1) == 0 and _redis_check.stdout | default('') == 'PONG' }}"
+    _failed_services: "{{ _svc_status.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+    _failed_urls: "{{ _http_check.results | rejectattr('status', 'in', [200, 204]) | map(attribute='item') | list }}"
+  block:
+    - name: Summarize health check results
+      ansible.builtin.debug:
+        msg:
+          services_failed: "{{ _failed_services }}"
+          postgresql_mode: "{{ mastodon_healthcheck_db_mode }}"
+          postgresql: "{{ 'OK' if _pg_ok else 'FAILED' }}"
+          redis: "{{ 'OK' if _redis_ok else 'FAILED' }}"
+          http_status: "{{ dict(_http_check.results | map(attribute='item') | zip(_http_check.results | map(attribute='status'))) }}"
+          http_failed: "{{ _failed_urls }}"
 
-- name: Summarize health check results
-  ansible.builtin.debug:
-    msg:
-      - "=== Mastodon Health Check Summary ==="
-      - "systemd services: {{ _svc_status.results | map(attribute='item') | zip(_svc_status.results | map(attribute='stdout') | map('default', 'unknown')) | map('join', '=') | list }}"
-      - "PostgreSQL: {{ 'OK' if _pg_check.rc == 0 else 'FAILED' }}"
-      - "Redis: {{ 'OK' if _redis_check.stdout == 'PONG' else 'FAILED' }}"
-      - "HTTP: {{ 'OK' if (_http_check.status is defined and _http_check.status in [200, 204]) else 'FAILED' }}"
-  changed_when: false
+    - name: Fail if any check failed in strict mode
+      ansible.builtin.assert:
+        that:
+          - _failed_services | length == 0
+          - _pg_ok
+          - _redis_ok
+          - _failed_urls | length == 0
+      when: mastodon_healthcheck_strict | bool

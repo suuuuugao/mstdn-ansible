@@ -1,44 +1,42 @@
 # mastodon_healthcheck
 
-Mastodon サービスの稼働確認を行う read-only ロール。
-
-## 目的
-
-以下をチェックし結果を表示する（何も変更しない）:
-
-- systemd サービス状態確認（web / sidekiq / streaming）
-- PostgreSQL 接続確認
-- Redis 接続確認
-- HTTP レスポンス確認（デフォルト: `localhost:3000/health`）
-
-**すべてのタスクに `changed_when: false` を付与。このロールはいかなる変更も行わない。**
-
-## 変数
-
-| 変数名 | デフォルト | 説明 |
-|--------|-----------|------|
-| `mastodon_healthcheck_db_name` | `mastodon_production` | 接続確認する DB 名 |
-| `mastodon_healthcheck_db_user` | `mastodon` | psql 実行ユーザ |
-| `mastodon_healthcheck_redis_host` | `127.0.0.1` | Redis ホスト |
-| `mastodon_healthcheck_redis_port` | `6379` | Redis ポート |
-| `mastodon_healthcheck_http_url` | `http://localhost:3000/health` | HTTP 確認 URL |
-| `mastodon_healthcheck_services` | `[mastodon-web, mastodon-sidekiq, mastodon-streaming]` | 確認する systemd サービス一覧 |
-
-## 使い方
+systemd、PostgreSQL、Redis、HTTP を読み取り専用で確認します。
+リポジトリ直下から実行します。通常実行と `--check` のどちらでも検査します。
 
 ```bash
-ansible-playbook -i inventory.yml healthcheck.yml
+ansible-playbook -i ~/inventory.yml playbooks/check.yml --check
 ```
+
+既定では結果の表示のみです。`mastodon_healthcheck_strict: true` で全結果を表示後に異常終了します。
+SSH 接続失敗や権限不足でタスク自体を実行できない場合には途中で止まることがあります。
+
+| 変数名 | 既定値 | 意味 |
+|---|---|---|
+| mastodon_healthcheck_services | [mastodon-web, mastodon-sidekiq, mastodon-streaming] | systemctl is-active が成功する必要があるユニット |
+| mastodon_healthcheck_db_mode | query | query は OS ユーザーを切り替えて SELECT 1 を実行。ready は昇格なしで pg_isready を実行し、接続受付だけを確認 |
+| mastodon_healthcheck_db_name | mastodon_production | DB 名 |
+| mastodon_healthcheck_db_user | mastodon | DB ユーザー |
+| mastodon_healthcheck_redis_host | 127.0.0.1 | Redis ホスト |
+| mastodon_healthcheck_redis_port | 6379 | PING に PONG を期待するポート |
+| mastodon_healthcheck_http_url | http://localhost:3000/health | HTTP 200 または 204 を期待する URL |
+| mastodon_healthcheck_extra_urls | [] | 同じ基準で確認する追加 URL。リダイレクトは追跡しない |
+| mastodon_healthcheck_strict | false | 異常時に失敗させる |
+
+## 番号付きユニットを使う構成例
+
+以下は SSH のホスト別名を使う独立したインベントリです。名前とポートは実機に合わせてください。
+他の playbook の変数や Vault を読み込まないよう、リポジトリ外に保存します。
 
 ```yaml
-- hosts: mastodon_servers
-  roles:
-    - mastodon_healthcheck
+all:
+  hosts:
+    example:
+      mastodon_healthcheck_db_mode: ready
+      mastodon_healthcheck_strict: true
+      mastodon_healthcheck_services:
+        - mastodon-web
+        - mastodon-sidekiq01
+        - mastodon-streaming@4000
+      mastodon_healthcheck_extra_urls:
+        - http://127.0.0.1:4000/api/v1/streaming/health
 ```
-
-## 注意事項
-
-- `failed_when: false` を使用しているため、個別チェックが失敗してもロールは停止しない（全結果をまとめて表示）
-- 厳格モード（失敗で停止させたい場合）は `failed_when` を除去すること
-- `become: true` が psql 実行のために必要
-- このロールは playbook への配線を含まない（ロール単体完結）

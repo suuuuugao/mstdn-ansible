@@ -1,0 +1,1939 @@
+{
+  "mastodon_releases": {
+    "v4.3.0": {
+      "date": "2024-10-08",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets",
+        "db",
+        "two_phase"
+      ]
+    },
+    "v4.3.1": {
+      "date": "2024-10-21",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.3.2": {
+      "date": "2024-12-03",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.3.3": {
+      "date": "2025-01-16",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.4": {
+      "date": "2025-02-27",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.5": {
+      "date": "2025-03-10",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.6": {
+      "date": "2025-03-13",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.7": {
+      "date": "2025-04-02",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.8": {
+      "date": "2025-05-06",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.9": {
+      "date": "2025-07-02",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.10": {
+      "date": "2025-07-23",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.11": {
+      "date": "2025-08-05",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.12": {
+      "date": "2025-09-16",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.3.13": {
+      "date": "2025-09-23",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.3.14": {
+      "date": "2025-10-13",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.3.15": {
+      "date": "2025-11-20",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.3.16": {
+      "date": "2025-12-08",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.17": {
+      "date": "2026-01-07",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.18": {
+      "date": "2026-01-20",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.19": {
+      "date": "2026-02-03",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.20": {
+      "date": "2026-02-24",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": false,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.3.21": {
+      "date": "2026-03-24",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.3.22": {
+      "date": "2026-04-15",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.3.23": {
+      "date": "2026-05-20",
+      "ruby": "3.3.5",
+      "minimum": {
+        "ruby": "3.1",
+        "node": "18",
+        "postgresql": "12",
+        "redis": "4"
+      },
+      "yarn": "4.5.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.0": {
+      "date": "2025-07-08",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets",
+        "db",
+        "two_phase"
+      ]
+    },
+    "v4.4.1": {
+      "date": "2025-07-09",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.4.2": {
+      "date": "2025-07-23",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.4.3": {
+      "date": "2025-08-05",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.4.4": {
+      "date": "2025-09-16",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.5": {
+      "date": "2025-09-23",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.6": {
+      "date": "2025-10-13",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.7": {
+      "date": "2025-10-15",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": false,
+      "mentions": []
+    },
+    "v4.4.8": {
+      "date": "2025-10-21",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.9": {
+      "date": "2025-11-20",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.10": {
+      "date": "2025-12-08",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "assets"
+      ]
+    },
+    "v4.4.11": {
+      "date": "2026-01-07",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.12": {
+      "date": "2026-01-20",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.13": {
+      "date": "2026-02-03",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.14": {
+      "date": "2026-02-24",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.15": {
+      "date": "2026-03-24",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.4.16": {
+      "date": "2026-04-15",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.17": {
+      "date": "2026-05-20",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.18": {
+      "date": "2026-06-03",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.4.19": {
+      "date": "2026-06-24",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.20": {
+      "date": "2026-06-25",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.21": {
+      "date": "2026-07-27",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.4.22": {
+      "date": "2026-08-06",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": false,
+      "mentions": []
+    },
+    "v4.4.23": {
+      "date": "2026-08-13",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": false,
+      "mentions": []
+    },
+    "v4.4.24": {
+      "date": "2026-09-01",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.4.25": {
+      "date": "2026-09-15",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": []
+    },
+    "v4.4.26": {
+      "date": "2026-10-01",
+      "ruby": "3.4.4",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.4.27": {
+      "date": "2026-10-29",
+      "ruby": "3.4.12",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.28": {
+      "date": "2026-11-03",
+      "ruby": "3.4.12",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.29": {
+      "date": "2026-11-19",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.30": {
+      "date": "2026-12-02",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.31": {
+      "date": "2026-12-10",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.32": {
+      "date": "2026-12-14",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.4.33": {
+      "date": "2026-12-17",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20",
+        "postgresql": "13",
+        "redis": "6.2"
+      },
+      "yarn": "4.9.2",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.0": {
+      "date": "2025-11-06",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets",
+        "db"
+      ]
+    },
+    "v4.5.1": {
+      "date": "2025-11-13",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.2": {
+      "date": "2025-11-20",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.3": {
+      "date": "2025-12-08",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.5.4": {
+      "date": "2026-01-07",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.5.5": {
+      "date": "2026-01-20",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.5.6": {
+      "date": "2026-02-03",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.5.7": {
+      "date": "2026-02-24",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.5.8": {
+      "date": "2026-03-24",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.5.9": {
+      "date": "2026-04-15",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.10": {
+      "date": "2026-05-20",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.11": {
+      "date": "2026-06-03",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.5.12": {
+      "date": "2026-06-24",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.13": {
+      "date": "2026-06-25",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": []
+    },
+    "v4.5.14": {
+      "date": "2026-07-27",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.15": {
+      "date": "2026-08-06",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": false,
+      "mentions": []
+    },
+    "v4.5.16": {
+      "date": "2026-08-13",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": false,
+      "mentions": []
+    },
+    "v4.5.17": {
+      "date": "2026-09-01",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.5.18": {
+      "date": "2026-09-15",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": []
+    },
+    "v4.5.19": {
+      "date": "2026-10-01",
+      "ruby": "3.4.7",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.5.20": {
+      "date": "2026-10-29",
+      "ruby": "3.4.12",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.21": {
+      "date": "2026-11-03",
+      "ruby": "3.4.12",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.22": {
+      "date": "2026-11-19",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.23": {
+      "date": "2026-12-02",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.24": {
+      "date": "2026-12-10",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.25": {
+      "date": "2026-12-14",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.5.26": {
+      "date": "2026-12-17",
+      "ruby": "3.4.13",
+      "minimum": {
+        "ruby": "3.2",
+        "node": "20.19",
+        "postgresql": "14",
+        "redis": "7.0"
+      },
+      "yarn": "4.10.3",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.6.0": {
+      "date": "2026-06-17",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets",
+        "db",
+        "two_phase"
+      ]
+    },
+    "v4.6.1": {
+      "date": "2026-06-24",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.6.2": {
+      "date": "2026-06-25",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": []
+    },
+    "v4.6.3": {
+      "date": "2026-07-03",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.6.4": {
+      "date": "2026-07-27",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.6.5": {
+      "date": "2026-08-06",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": false,
+      "mentions": [
+        "assets"
+      ]
+    },
+    "v4.6.6": {
+      "date": "2026-08-13",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": false,
+      "mentions": [
+        "assets"
+      ]
+    },
+    "v4.6.7": {
+      "date": "2026-09-01",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "assets"
+      ]
+    },
+    "v4.6.8": {
+      "date": "2026-09-15",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": []
+    },
+    "v4.6.9": {
+      "date": "2026-10-01",
+      "ruby": "4.0.5",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.6.10": {
+      "date": "2026-10-29",
+      "ruby": "4.0.9",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.6.11": {
+      "date": "2026-11-03",
+      "ruby": "4.0.9",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.6.12": {
+      "date": "2026-11-19",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.6.13": {
+      "date": "2026-12-02",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.6.14": {
+      "date": "2026-12-10",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.6.15": {
+      "date": "2026-12-14",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.6.16": {
+      "date": "2026-12-17",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.16.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.7.0": {
+      "date": "2026-08-20",
+      "ruby": "4.0.6",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets",
+        "db",
+        "two_phase"
+      ]
+    },
+    "v4.7.1": {
+      "date": "2026-09-01",
+      "ruby": "4.0.6",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.0",
+      "security": true,
+      "mentions": [
+        "bundle"
+      ]
+    },
+    "v4.7.2": {
+      "date": "2026-09-15",
+      "ruby": "4.0.6",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.0",
+      "security": true,
+      "mentions": []
+    },
+    "v4.7.3": {
+      "date": "2026-10-01",
+      "ruby": "4.0.6",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.7.4": {
+      "date": "2026-10-29",
+      "ruby": "4.0.9",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v4.7.5": {
+      "date": "2026-11-03",
+      "ruby": "4.0.9",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.7.6": {
+      "date": "2026-11-19",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.7.7": {
+      "date": "2026-12-02",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.7.8": {
+      "date": "2026-12-10",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.7.9": {
+      "date": "2026-12-14",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v4.7.10": {
+      "date": "2026-12-17",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "3.3",
+        "node": "22",
+        "postgresql": "14",
+        "redis": "7.0",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.18.1",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn"
+      ]
+    },
+    "v5.0.0": {
+      "date": "2026-12-02",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "4.0",
+        "node": "24",
+        "postgresql": "14",
+        "redis": "7.2",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.19.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets",
+        "db",
+        "two_phase"
+      ]
+    },
+    "v5.0.1": {
+      "date": "2026-12-10",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "4.0",
+        "node": "24",
+        "postgresql": "14",
+        "redis": "7.2",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.19.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v5.0.2": {
+      "date": "2026-12-14",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "4.0",
+        "node": "24",
+        "postgresql": "14",
+        "redis": "7.2",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.19.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v5.0.3": {
+      "date": "2026-12-17",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "4.0",
+        "node": "24",
+        "postgresql": "14",
+        "redis": "7.2",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.19.0",
+      "security": true,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    },
+    "v5.0.4": {
+      "date": "2026-12-18",
+      "ruby": "4.0.10",
+      "minimum": {
+        "ruby": "4.0",
+        "node": "24",
+        "postgresql": "14",
+        "redis": "7.2",
+        "libvips": "8.13",
+        "ffmpeg": "5.1"
+      },
+      "yarn": "4.19.0",
+      "security": false,
+      "mentions": [
+        "bundle",
+        "yarn",
+        "assets"
+      ]
+    }
+  }
+}

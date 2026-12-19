@@ -8,3 +8,7 @@ mastodon_healthcheck_services:
   - mastodon-web
   - mastodon-sidekiq
   - mastodon-streaming
+
+mastodon_healthcheck_db_mode: query
+mastodon_healthcheck_extra_urls: []
+mastodon_healthcheck_strict: false

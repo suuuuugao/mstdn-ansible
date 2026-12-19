@@ -20,3 +20,7 @@ ansible-playbook -i inventory.yml mastodon_setup.yml
 ```
 
 > **Note**: `mastodon-setup.yml` (old monolithic playbook) has been moved to `legacy/` for reference only.
+
+## Operations
+
+[Upgrade planning](docs/upgrade.md) · [Release matrix](docs/releases.md) · [Health checks](roles/mastodon_healthcheck/README.md) · [Changelog](CHANGELOG.md) (Japanese)
