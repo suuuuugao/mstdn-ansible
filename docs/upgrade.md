@@ -51,3 +51,54 @@ python3 -m unittest discover -s tests
 
 検証環境で DB とメディアの復元を試し、元の Ruby とソースを戻せる状態を確保してください。
 更新後は Web・Streaming の応答に加え、実際の Sidekiq ユニットとキュー処理を確認します。
+
+## 検証機での更新リハーサル
+
+`playbooks/staging.yml` は `mastodon_staging` グループの 1 台だけを対象にします。
+本番 DB、Redis、メディア、メール、連合先へ到達しないネットワークで、破棄可能な複製を用意します。
+Rails は本番相当のビルドを行うため RAILS_ENV=production で動きます。これは接続先を隔離する設定ではありません。
+本番の認証情報は使わず、検証用の .env.production とユニットを別途用意してください。
+
+事前に、対象タグを含むクリーンな Git 作業ツリー、rbenv と ruby-build、nodenv と node-build、
+ビルド用 OS パッケージ、検証用サービスを用意します。既存の設定やユニットは上書きしません。
+サービス側も選択した Ruby と Node を使用するように設定し、指定ポートとユニット名を合わせます。
+
+```yaml
+mastodon_staging:
+  hosts:
+    isolated-example:
+      mastodon_app_path: /home/mastodon/live
+      mastodon_app_user_name: mastodon
+      mastodon_app_rbenv_root: /home/mastodon/.rbenv
+      mastodon_app_nodenv_root: /home/mastodon/.nodenv
+      mastodon_app_version: v5.0.0
+      mastodon_staging_approved_tag: v5.0.0
+      mastodon_node_version: "24.22.2"
+      mastodon_staging_migration: two_phase
+      mastodon_staging_services: [mastodon-web, mastodon-sidekiq01, "mastodon-streaming@4000"]
+      mastodon_healthcheck_http_url: http://127.0.0.1:3000/health
+      mastodon_healthcheck_extra_urls: [http://127.0.0.1:4000/api/v1/streaming/health]
+```
+
+```bash
+ansible-playbook -i ~/staging.yml playbooks/staging.yml --limit isolated-example --check
+```
+
+- これはテスト用の例です。実際の対象版は公式ノートと復元試験を確認して選び、確認したタグを指定します。
+  検査時はインストール予定が changed と表示される場合があります。Git の切り替えやインストールは実行しません。
+- `--check` を外すと rbenv と nodenv で指定版を追加し、その版に付属する Bundler と Corepack を確認します。
+  Git はローカルタグのコミットを detached HEAD で取得し、依存更新、必要なアセット再生成、DB 移行を実行します。
+- 移行方式は none、single、two_phase のいずれかを指定します。途中の版に二段階移行の記載があると
+  two_phase 以外では停止します。アセット生成を追加するには mastodon_staging_compile_assets を true にします。
+- two_phase では事前移行、再起動、Web 応答確認、事後移行、厳格な稼働確認の順に進みます。
+  失敗時の自動ロールバックはありません。途中で失敗した場合は検証用複製を作り直してください。
+- CI の 4.7.2 → 5.0.0 試験では外部コマンドを模擬し、順番と停止条件を検査します。
+  実際の Mastodon のビルド、DB スキーマ移行や連合の互換性は別途検証が必要です。
+
+## 定期確認
+
+公開リポジトリの GitHub Actions は通常の Ubuntu ランナーでテストを実行します。
+既定ブランチに取り込むと月曜 03:37 UTC のスケジュールと手動実行が有効になります。
+`python3 scripts/check_releases.py` は main と収録中の各 stable ブランチを読み、
+未収録版があれば実行サマリーに変更履歴の下書きを出して失敗終了します。
+自動コミット、サーバーへの接続、デプロイは行いません。

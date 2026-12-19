@@ -40,17 +40,26 @@
       requirements: "{{ _catalog.mastodon_releases[mastodon_app_version] }}"
       official_notes: "https://github.com/mastodon/mastodon/releases/tag/{{ mastodon_app_version }}"
 
+- name: Collect update steps across all intervening releases
+  vars:
+    _tags: "{{ _catalog.mastodon_releases.keys() | list }}"
+    _review: "{{ _tags[_tags.index(_installed_tag) + 1:_tags.index(mastodon_app_version) + 1] }}"
+  ansible.builtin.set_fact:
+    _review_tags: "{{ _review }}"
+    _release_steps: >-
+      {{ _review | map('extract', _catalog.mastodon_releases)
+         | selectattr('date', 'le', _catalog.mastodon_releases[mastodon_app_version].date)
+         | map(attribute='mentions') | flatten | unique | list }}
+
 - name: List the release notes to review in numerical order
   vars:
     release: "{{ _catalog.mastodon_releases[item] }}"
-    _tags: "{{ _catalog.mastodon_releases.keys() | list }}"
-    _review: "{{ _tags[_tags.index(_installed_tag) + 1:_tags.index(mastodon_app_version) + 1] }}"
   ansible.builtin.debug:
     msg: >-
       {{ item }} {{ 'Security' if release.security else '' }}
       {{ release.mentions | join(', ') }}
       https://github.com/mastodon/mastodon/releases/tag/{{ item }}
-  loop: "{{ _review }}"
+  loop: "{{ _review_tags }}"
   when: release.date <= _catalog.mastodon_releases[mastodon_app_version].date
 
 - name: Inspect runtime paths used by the update roles

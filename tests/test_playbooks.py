@@ -30,15 +30,16 @@ class Playbooks(unittest.TestCase):
         self.inventory.write_text("[test]\nlocaltest ansible_connection=local\n")
         self.variables = {"mastodon_app_path": str(self.directory), "ansible_become": False}
 
-    def run_play(self, name, success=True):
+    def run_play(self, name, success=True, check=True):
         result = subprocess.run(
-            ["ansible-playbook", "-i", str(self.inventory), "--check", "playbooks/" + name + ".yml",
+            ["ansible-playbook", "-i", str(self.inventory), *(["--check"] if check else []), "playbooks/" + name + ".yml",
              "-e", json.dumps(self.variables)],
             cwd=ROOT, env=dict(os.environ, PATH=f"{self.directory}:{os.environ['PATH']}",
                                ANSIBLE_NOCOLOR="1"), text=True,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
         self.assertEqual(result.returncode, 0 if success else 2, result.stdout)
-        self.assertIn("changed=0", result.stdout)
+        if check and name != "staging":
+            self.assertIn("changed=0", result.stdout)
         return result.stdout
 
     def test_catalog(self):
@@ -83,7 +84,7 @@ class Playbooks(unittest.TestCase):
         self.variables["mastodon_app_version"] = "v99.0.0"
         self.assertIn("docs/releases.md", self.run_play("plan", False))
 
-    def test_health(self):
+    def mock_services(self):
         for name, body in {"systemctl": "echo active", "pg_isready": "exit 0",
                            "psql": "echo 1", "redis-cli": "echo PONG"}.items():
             exe = self.directory / name
@@ -97,6 +98,55 @@ class Playbooks(unittest.TestCase):
         self.variables.update(mastodon_healthcheck_http_url=url + "200",
                               mastodon_healthcheck_extra_urls=[url + "204"],
                               mastodon_healthcheck_strict=True)
+        return url
+
+    def test_staging(self):
+        self.mock_services()
+        self.inventory.write_text("[mastodon_staging]\nlocaltest ansible_connection=local\n")
+        app = self.directory / "app"
+        source = app / "lib/mastodon/version.rb"
+        source.parent.mkdir(parents=True)
+        source.write_text("".join(f"    def {k}\n      {v}\n    end\n"
+                                  for k, v in zip(("major", "minor", "patch"), (4, 7, 2))))
+        log = self.directory / "trace"
+
+        def simulate(name, body=""):
+            exe = self.directory / name
+            exe.parent.mkdir(parents=True, exist_ok=True)
+            exe.write_text(f'#!/bin/sh\necho "${{0##*/}} $* ${{SKIP_POST_DEPLOYMENT_MIGRATIONS:-normal}}" >> "{log}"\n{body}\n')
+            exe.chmod(0o700)
+
+        simulate("systemctl", "echo active")
+        simulate("git", 'if [ "$1" = rev-parse ]; then echo staged; fi')
+        simulate("ruby/versions/4.0.10/bin/git")
+        simulate("ruby/bin/rbenv")
+        simulate("node/bin/nodenv")
+        simulate("ruby/versions/4.0.10/bin/bundle")
+        simulate("node/versions/24.1.0/bin/corepack")
+        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v5.0.0",
+                              mastodon_staging_approved_tag="v5.0.0", mastodon_node_version="22.1.0",
+                              mastodon_staging_services=["mstdn-drill-only.service"],
+                              mastodon_staging_migration="two_phase",
+                              mastodon_app_nodenv_root=str(self.directory / "node"),
+                              mastodon_app_rbenv_root=str(self.directory / "ruby"))
+        self.assertIn("mastodon_node_version is version", self.run_play("staging", False))
+        self.variables.update(mastodon_node_version="24.1.0", mastodon_staging_migration="none")
+        self.assertIn("mastodon_staging_migration", self.run_play("staging", False))
+        self.variables.update(mastodon_staging_migration="two_phase")
+        self.run_play("staging")
+        self.assertNotIn("git checkout", log.read_text())
+        self.assertNotIn("install -s", log.read_text())
+        self.run_play("staging", check=False)
+        trace = log.read_text()
+        expected = ["rbenv install -s 4.0.10", "nodenv install -s 24.1.0",
+                    "git checkout --detach staged", "bundle install", "corepack yarn@4.19.0 install --immutable",
+                    "assets:precompile", "db:migrate true", "systemctl restart", "db:migrate normal",
+                    "systemctl is-active"]
+        positions = [trace.index(step) for step in expected]
+        self.assertEqual(positions, sorted(positions), trace)
+
+    def test_health(self):
+        url = self.mock_services()
         self.run_play("check")
         self.variables.update(mastodon_healthcheck_db_mode="ready",
                               mastodon_healthcheck_extra_urls=[url + "500"])
