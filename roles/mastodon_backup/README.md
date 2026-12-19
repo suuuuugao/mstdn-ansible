@@ -1,51 +1,17 @@
 # mastodon_backup
 
-Mastodon サーバのバックアップを取得するロール。
+`ansible-playbook -i inventory.yml playbooks/backup.yml --limit HOST` を実行すると、
+対象ホストの `/var/backups/mastodon/<時刻>/` に PostgreSQL カスタムダンプ、.env.production、
+ローカルメディア、nginx sites-available、mastodon-*.service を保存します。
+最後に SHA256SUMS を生成します。途中失敗したディレクトリは再利用せず、原因を確認します。
 
-## 目的
+- [既定値](defaults/main.yml)で DB 名、DB 実行ユーザー、対象パス、保存先、世代名を変更できます。
+- 専用の保存先は実行者（通常 root）所有で 0700 とします。各ファイルは 0600 です。
+  アプリユーザーが書き換えられない親ディレクトリを選んでください。
+- GNU tar、coreutils、runuser、pg_dump、pg_restore が必要です。DB にはローカルの OS ユーザーで接続します。
+- .env.production と DB に秘密情報が含まれます。暗号化した別媒体への退避と保管期限の管理は別途必要です。
+- Redis、外部オブジェクトストレージ、nginx の有効化リンク、systemd の drop-in は対象外です。
+  DB とファイルの同時点の整合性が必要な場合は書き込みを止めて取得してください。
+- 旧形式のダンプは上書きしません。新しい復元処理にはこの形式のバックアップを使ってください。
 
-以下を単一タイムスタンプ付きディレクトリへまとめてバックアップする:
-
-- PostgreSQL dump (`pg_dump -Fc`)
-- `.env.production`（暗号化キー含む最重要ファイル）
-- `public/system/`（メディアファイル）
-- nginx 設定 (`/etc/nginx/sites-available/`)
-- systemd unit ファイル (`mastodon-*.service`)
-
-## 変数
-
-| 変数名 | デフォルト | 説明 |
-|--------|-----------|------|
-| `mastodon_backup_dir` | `/home/mastodon/backups` | バックアップ出力先ルート |
-| `mastodon_backup_db_name` | `mastodon_production` | pg_dump 対象 DB 名 |
-| `mastodon_backup_db_user` | `mastodon` | pg_dump 実行ユーザ |
-| `mastodon_backup_timestamp` | `ansible_date_time.iso8601_basic_short` | バックアップサブディレクトリ名 |
-| `mastodon_backup_app_path` | `/home/mastodon/live` | Mastodon アプリケーションパス |
-| `mastodon_backup_nginx_conf_dir` | `/etc/nginx/sites-available` | nginx 設定ディレクトリ |
-| `mastodon_backup_systemd_dir` | `/etc/systemd/system` | systemd unit ディレクトリ |
-
-## 使い方
-
-```yaml
-- hosts: mastodon_servers
-  roles:
-    - mastodon_backup
-```
-
-変数を上書きする場合:
-
-```yaml
-- hosts: mastodon_servers
-  roles:
-    - role: mastodon_backup
-      vars:
-        mastodon_backup_dir: /mnt/external/backups
-```
-
-## 注意事項
-
-- `become: true` が必要（postgres ユーザ・root 権限を使用）
-- `pg_dump` は `postgres` ユーザではなく `mastodon_backup_db_user`（デフォルト: mastodon）で実行
-- バックアップファイルはすべて mode 0600/0700 で保護される
-- このロールは playbook への配線を含まない（ロール単体完結）
-- playbook への組み込みは issue #8 を参照
+[復元と検証](../mastodon_restore/README.md)

@@ -1,0 +1,43 @@
+name: Ansible validation
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ansible in a temporary environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install ansible-core==2.20.5
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Syntax and isolated tests
+        run: |
+          for play in playbooks/*.yml; do
+            ansible-playbook -i localhost, "$play" --syntax-check
+          done
+          python3 -B -m unittest discover -s tests -v
+      - name: Exercise backup and recovery without a network
+        run: |
+          PG_MAJOR=14 bash tests/restore-drill.sh
+          PG_MAJOR=16 bash tests/restore-drill.sh
+      - name: Check for releases outside the catalog
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python3 scripts/check_releases.py

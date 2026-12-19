@@ -1,5 +1,5 @@
 ---
-mastodon_backup_dir: "/home/mastodon/backups"
+mastodon_backup_dir: "/var/backups/mastodon"
 mastodon_backup_db_name: "mastodon_production"
 mastodon_backup_db_user: "mastodon"
 mastodon_backup_timestamp: "{{ ansible_date_time.iso8601_basic_short }}"
