@@ -42,3 +42,17 @@
   一覧を渡す修正を読み込んで 5.0.4 へ再実行し、共通ロールによるアセット生成と二段階移行が成功した。
 - 5.0.4 の状態で plan.yml を check モードで実行し、指定した rbenv、Ruby と Yarn の不足は 0 件。
   native_lab.yml の verify も changed=0、failed=0。いずれも専用のループバックインベントリのみを使用した。
+
+## 空の Ubuntu VM での再現試験
+
+別の Ubuntu 22.04.5 cloud image から起動した QEMU ゲストを使用した。ホストの KVM 権限が確認できなかったため
+こちらは TCG、3 vCPU、2 GiB、スワップなし。初期ディスクと cloud-init の用意は個別に実行した。
+APT とランタイムのキャッシュを使い、[provision](../lab/native/provision) で依存導入と鍵生成を行った。
+アプリのリリースツリー、DB、メディア、Redis のデータは持ち込んでいない。
+
+- `native_action=all` による 4.7.2 新規構築 → 4.7.10 → 5.0.4 が一度の実行で完了。
+  Ansible は ok=106、changed=36、failed=0、rescued=0。全版で未適用移行と再試行待ちは 0 件。
+- 続く verify で ok=17、changed=0、failed=0。投稿 3 件、元画像、配信ファイル 29 件を確認した。
+- ゲストを正常停止して QEMU を起動し直し、OS の boot ID の変化を確認。手動でサービスを起動せず
+  Web、Sidekiq、Streaming、Redis、PostgreSQL、nginx が復帰。再び verify が ok=17、changed=0、failed=0 となり、
+  停止前と同じアカウント ID、投稿 3 件の ID、画像ハッシュを確認した。

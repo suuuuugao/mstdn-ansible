@@ -35,7 +35,7 @@ ssh -F "$D/ssh.conf" lab 'curl -fsS http://127.0.0.1:8080/health'
 
 ## 新しい検証用 VM での手順
 
-初回は工程ごとに実行した。以下の準備スクリプトと一括実行はその手順を整理したもので、空の VM からの一括再実行は未検証。専用ゲストの nginx 設定と systemd ユニットを置き換える。
+後続の試験では新しい Ubuntu VM で依存キャッシュを使った provision と一括実行を確認した。Ruby、Redis、libvips のゲスト内での再コンパイルと create-vm 全体の一発実行は未検証。専用ゲストの nginx 設定と systemd ユニットを置き換える。
 
 1. 上記と同じ CPU、メモリ、スワップ設定の amd64 KVM ゲストを用意する。ホスト名は mastodon-jammy、ディスクは今回 65 GiB。sudo 可能な SSH ユーザーと、ホームが /home/mastodon の mastodon ユーザーを作る。ホスト鍵を固定し、専用インベントリの native_mastodon_lab グループには ansible_host=127.0.0.1 ansible_port=22472 の SSH 接続先を 1 台だけ登録する。
 2. ホストで `bash lab/native/download "$D/inputs"` を実行する。ハッシュ確認済みの中身をゲストの /inputs、lab/native ディレクトリをゲストの /tmp/native に転送する。ゲストで `sudo bash /tmp/native/prepare-guest` を実行する。このスクリプトでは依存ソフトもゲスト内でコンパイルする。
@@ -52,7 +52,7 @@ ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e native_action=upg
 
 ## VM の新規作成と検証の自動化
 
-ホストには KVM 利用権限、qemu-system-x86_64、qemu-img、genisoimage、SSH、curl、Python の cryptography、ansible-core が必要。
+既定は KVM を使う。KVM 権限がない場合はコマンドの先頭に `LAB_ACCEL=tcg` を付けてソフトウェア仮想化を選べる。ホストには qemu-system-x86_64、qemu-img、genisoimage、SSH、curl、Python の cryptography、ansible-core が必要。
 公式チェックサムと照合済みの Jammy amd64 cloud image を読み取り専用のベースとして保持する。
 リポジトリ直下から未使用の絶対パスを指定する。ホストの 127.0.0.1:22473 を専用に使う。
 仮想ディスク、ゲスト用の鍵、初期設定 ISO は作成先の非公開ディレクトリに置かれる。Git に追加しない。

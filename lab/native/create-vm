@@ -7,7 +7,11 @@ root=$PWD
 dir=${1:?New absolute directory outside this checkout}
 image=$(realpath "${2:?Verified Jammy amd64 cloud image}")
 [[ $dir =~ ^/[a-zA-Z0-9_./-]+$ && $(realpath -m "$dir") != "$root"/* ]]
-[[ -w /dev/kvm ]]
+case ${LAB_ACCEL:-kvm} in
+  kvm) [[ -w /dev/kvm ]] ;;
+  tcg) export ANSIBLE_TIMEOUT=60 ;;
+  *) exit 2 ;;
+esac
 for cmd in ssh-keygen qemu-img qemu-system-x86_64 genisoimage ansible-playbook; do command -v "$cmd"; done
 mkdir -m700 "$dir"
 dir=$(realpath "$dir")
@@ -25,7 +29,7 @@ Host lab
   UserKnownHostsFile $dir/known_hosts
   StrictHostKeyChecking yes
   BatchMode yes
-  ConnectTimeout 10
+  ConnectTimeout 45
 CONFIG
 cat >hosts.ini <<CONFIG
 [native_mastodon_lab]
@@ -55,11 +59,14 @@ runcmd:
 CONFIG
 genisoimage -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data
 qemu-img create -f qcow2 -F qcow2 -b "$image" guest.qcow2 65G
+echo "${LAB_ACCEL:-kvm}" >accel
 cat >boot <<'BOOT'
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-exec qemu-system-x86_64 -accel kvm -cpu host -name mastodon-jammy-drill -m 2048 -smp 3 \
+acceleration=(-accel kvm -cpu host)
+if [[ $(cat accel) == tcg ]]; then acceleration=(-accel tcg,thread=multi -cpu max); fi
+exec qemu-system-x86_64 "${acceleration[@]}" -name mastodon-jammy-drill -m 2048 -smp 3 \
   -nodefaults -display none -serial file:serial.log -pidfile vm.pid -daemonize \
   -drive file=guest.qcow2,format=qcow2,if=virtio,discard=unmap -drive file=seed.iso,media=cdrom,readonly=on \
   -device virtio-net-pci,netdev=n,romfile= -netdev user,id=n,hostfwd=tcp:127.0.0.1:22473-:22
