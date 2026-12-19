@@ -17,7 +17,25 @@ ansible-playbook -i ~/inventory.yml playbooks/plan.yml --limit example --check -
 
 `playbooks/update.yml` も開始前に同じ照合を行い、未登録版・降格・必要なパスの不足で停止します。
 この制御は `install.yml` や `mastodon_setup.yml` には適用されません。構築用の既定値を稼働中サーバーに適用しないでください。
-更新ロールは DB 移行、アセット再生成、独自の systemd ユニットの維持を自動化していません。公式ノートを基に検証環境で手順を確認してください。
+更新ロールは DB 移行、独自の systemd ユニットの維持、障害時の巻き戻しを自動化していません。
+本番への適用判断には[最終チェック](final-check.md)を参照してください。
+
+### 5.0.4 の低メモリビルド
+
+既定では無効です。停止中の検証用複製に限り、次の変数で共通のビルド処理を試せます。
+
+```yaml
+mastodon_app_version: v5.0.4
+mastodon_app_low_memory_assets: true
+mastodon_app_build_services: [mastodon-web, mastodon-sidekiq01, "mastodon-streaming@4000"]
+mastodon_app_node_bin_dir: /opt/node/bin
+```
+
+対象リリース、指定した全ユニットがロード済みで inactive かどうか、libjemalloc.so.2 の有無を checkout 前に確認します。
+サービスの停止は自動では行いません。実際のユニット一覧と Node.js の位置を確認し、既存の .env.production と
+rbenv、必要な Ruby・Node.js を準備してください。アセットの生成は依存関係の導入後、設定テンプレートの書き込み前です。
+このオプションは update.yml の設定上書きやハンドラーによる再起動を抑制しません。
+DB の二段階移行を含む更新全体は専用の検証 Playbook でのみ試験しています。
 
 ## 新しいリリースを追加する
 

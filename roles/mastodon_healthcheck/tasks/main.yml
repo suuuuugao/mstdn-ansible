@@ -4,6 +4,7 @@
     that:
       - mastodon_healthcheck_db_mode in ['query', 'ready']
       - mastodon_healthcheck_services | length > 0
+      - mastodon_healthcheck_expected_version | length == 0 or mastodon_healthcheck_instance_url | length > 0
 
 - name: Check systemd service status
   ansible.builtin.command:
@@ -84,3 +85,17 @@
           - _redis_ok
           - _failed_urls | length == 0
       when: mastodon_healthcheck_strict | bool
+
+- name: Wait for the running instance version when explicitly requested
+  ansible.builtin.uri:
+    url: "{{ mastodon_healthcheck_instance_url }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+  register: _instance_document
+  until: _instance_document.json.version | default('') == mastodon_healthcheck_expected_version
+  retries: 42
+  delay: 5
+  check_mode: false
+  changed_when: false
+  when: mastodon_healthcheck_expected_version | length > 0

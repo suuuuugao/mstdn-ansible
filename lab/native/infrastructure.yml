@@ -56,3 +56,7 @@
   loop:
     - {src: probe.rb, dest: mastodon-probe.rb}
     - {src: native/check.py, dest: mastodon-check.py}
+    - {src: native/volume.rb, dest: volume.rb}
+    - {src: native/load.py, dest: load.py}
+    - {src: native/rollback-drill, dest: rollback-drill}
+    - {src: native/restore-check, dest: restore-check}

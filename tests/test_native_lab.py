@@ -10,9 +10,10 @@ LAB = ROOT / "lab/native"
 
 class NativeLab(unittest.TestCase):
     def test_scripts(self):
-        for name in ("build", "download", "prepare-guest", "restore-check", "run"):
+        for name in ("build", "download", "prepare-guest", "restore-check", "run", "provision", "rollback-drill", "create-vm"):
             with self.subTest(script=name):
                 subprocess.run(["bash", "-n", LAB / name], check=True)
+        subprocess.run(["bash", "-n", ROOT / "roles/mastodon_app_packages/files/assets-5.0.4"], check=True)
         for path in LAB.glob("*.py"):
             compile(path.read_text(), str(path), "exec")
 

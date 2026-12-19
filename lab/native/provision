@@ -1,0 +1,25 @@
+#!/bin/bash
+# Provision an empty disposable guest via an existing pinned SSH configuration.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../.."
+dir=${1:?Absolute path of the disposable lab directory}
+[[ $dir == /* ]]
+remote=(ssh -F "$dir/ssh.conf" lab)
+resolved=$("${remote[@]:0:3}" -G lab)
+grep -qx 'hostname 127.0.0.1' <<<"$resolved"
+grep -Eq '^port 2247[23]$' <<<"$resolved"
+grep -qx 'stricthostkeychecking true' <<<"$resolved" || grep -qx 'stricthostkeychecking yes' <<<"$resolved"
+"${remote[@]}" 'test "$(hostname)" = mastodon-jammy && id mastodon && ! test -e /etc/postgresql && sudo mkdir -m 700 /inputs'
+bash lab/native/download "$dir/assets"
+python3 -B lab/native/seed_env.py "$dir/guest.env"
+tar cf - -C lab/native prepare-guest packages.txt inputs.sha256 | "${remote[@]}" 'sudo tar xf - -C /inputs'
+tar cf - -C "$dir/assets" $(awk '{print $2}' lab/native/inputs.sha256) | "${remote[@]}" 'sudo tar xf - -C /inputs'
+arg=
+if [[ -f $dir/runtime.tar ]]; then
+  (cd "$dir"; sha256sum runtime.tar > runtime.sha256)
+  tar cf - -C "$dir" runtime.tar runtime.sha256 | "${remote[@]}" 'sudo tar xf - -C /inputs'
+  arg=/inputs/runtime.tar
+fi
+"${remote[@]}" "sudo bash /inputs/prepare-guest $arg"
+"${remote[@]}" 'sudo install -m 600 -o mastodon -g mastodon /dev/stdin /home/mastodon/shared/env' < "$dir/guest.env"

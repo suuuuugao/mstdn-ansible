@@ -13,6 +13,12 @@
         that: _missing_runtime | length == 0
         fail_msg: "Missing runtime files {{ _missing_runtime }}. Review playbooks/plan.yml first."
       tags: always
+    - name: Limit low-memory builds to the tested version before checkout
+      ansible.builtin.import_role:
+        name: mastodon_app_packages
+        tasks_from: check_build
+      when: mastodon_app_low_memory_assets | default(false) | bool
+      tags: always
   roles:
     - mastodon_app_repository
     - mastodon_app_packages

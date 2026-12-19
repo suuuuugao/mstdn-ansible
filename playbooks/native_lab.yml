@@ -10,7 +10,7 @@
           - ansible_play_hosts_all | length == 1
           - ansible_host == "127.0.0.1"
           - ansible_connection == "ssh"
-          - ansible_port | int == 22472
+          - ansible_port | int in [22472, 22473]
 
     - name: Identify the guest
       ansible.builtin.setup:
@@ -24,7 +24,7 @@
           - ansible_facts.memtotal_mb >= 1800 and ansible_facts.memtotal_mb <= 2048
           - ansible_facts.processor_vcpus == 3
           - ansible_facts.virtualization_role == 'guest'
-          - ansible_facts.virtualization_type == 'kvm'
+          - ansible_facts.virtualization_type in ['kvm', 'qemu']
           - ansible_facts.swaptotal_mb == 0
           - ansible_host == '127.0.0.1'
 

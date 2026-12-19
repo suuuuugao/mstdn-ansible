@@ -6,3 +6,8 @@ mastodon_app_environment: production
 
 mastodon_app_rbenv_root: "{{ mastodon_app_anyenv_path }}/envs/rbenv"
 mastodon_app_yarn_bin: "{{ mastodon_app_anyenv_path }}/envs/nodenv/shims/yarn"
+
+# Existing deployments retain their original build behaviour unless enabled.
+mastodon_app_low_memory_assets: false
+mastodon_app_node_bin_dir: "{{ mastodon_app_yarn_bin | dirname }}"
+mastodon_app_build_services: []

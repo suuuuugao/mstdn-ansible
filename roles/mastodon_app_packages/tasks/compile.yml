@@ -1,0 +1,27 @@
+---
+- name: Check release, service state and allocator
+  ansible.builtin.include_tasks: check_build.yml
+
+- name: Install the Mastodon 5.0.4 compiler
+  ansible.builtin.copy:
+    src: assets-5.0.4
+    dest: /usr/local/bin/mastodon-assets-5.0.4
+    owner: root
+    group: root
+    mode: '0755'
+  become: true
+
+- name: Run Propshaft, Vite and static page generation sequentially
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - "{{ mastodon_app_user_name }}"
+      - --
+      - env
+      - "RBENV_ROOT={{ mastodon_app_rbenv_root }}"
+      - "PATH={{ mastodon_app_rbenv_root }}/shims:{{ mastodon_app_node_bin_dir }}:/usr/local/bin:/usr/bin:/bin"
+      - /usr/local/bin/mastodon-assets-5.0.4
+    chdir: "{{ mastodon_app_path }}"
+  become: true
+  changed_when: true

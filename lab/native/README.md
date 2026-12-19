@@ -1,8 +1,8 @@
 # Ubuntu 22.04 での Mastodon 更新検証
 
-専用 KVM ゲストで 4.7.2 を新規構築し、同じ PostgreSQL とメディアを引き継いで 4.7.10、5.0.4 の順に更新した。Docker は使っていない。検証対象は [native_lab.yml](../../playbooks/native_lab.yml) とこのディレクトリのスクリプト。既存の本番向けロールや staging.yml による実更新は検証範囲外。
+専用 KVM ゲストで 4.7.2 を新規構築し、同じ PostgreSQL とメディアを引き継いで 4.7.10、5.0.4 の順に更新した。Docker は使っていない。検証対象は [native_lab.yml](../../playbooks/native_lab.yml) とこのディレクトリのスクリプト。後続の試験では mastodon_app_packages のビルド処理と mastodon_healthcheck も使用した。update.yml と staging.yml の全工程による実更新は検証範囲外。
 
-## 実測
+## 初回 KVM 試験の実測
 
 Ubuntu 22.04.5 LTS、3 vCPU、割当 2 GiB（ゲスト認識 1963 MiB）、スワップなし。PostgreSQL 14、Redis 7.4.2、Node.js 24.22.2、libvips 8.13.3、FFmpeg 7.0.2 を使用。Ruby、Redis、libvips はホスト上の別の Jammy ビルド環境でコンパイルして転送した。Mastodon の bundle、Yarn、アセット生成、DB 移行、サービス実行はすべてゲスト内で行った。
 
@@ -14,12 +14,12 @@ Ubuntu 22.04.5 LTS、3 vCPU、割当 2 GiB（ゲスト認識 1963 MiB）、ス�
 
 時間と最大 RSS はアセット工程の GNU time の値。停止時間全体や VM 全体のメモリ使用量は計測していない。更新時は Web、Sidekiq、Streaming を止めてバックアップとビルドを行う。
 
-- 5.0.4 では通常の assets:precompile を含む 3 回の試行でメモリ不足によりプロセスが終了した。最終的に [build](build) で Propshaft、Vite、静的ページ生成を分割。Vite には jemalloc を使い、Rayon 1 スレッド、Node の old space 640 MiB、semi space 4 MiB に制限した。ソースマップと圧縮サイズ集計は無効化し、縮小処理は有効にした。
+- 5.0.4 では通常の assets:precompile を含む 3 回の試行でメモリ不足によりプロセスが終了した。最終的に [共通ビルド処理](../../roles/mastodon_app_packages/files/assets-5.0.4) で Propshaft、Vite、静的ページ生成を分割。Vite には jemalloc を使い、Rayon 1 スレッド、Node の old space 640 MiB、semi space 4 MiB に制限した。ソースマップと圧縮サイズ集計は無効化し、縮小処理は有効にした。
 - 4.7.10 への更新直後は API がキャッシュされた 4.7.2 を返した。期限切れ後に再検査して合格。手順に 5 秒間隔で最大 42 回の再試行を追加し、5.0.4 への更新で動作を確認した。
 - 5.0.4 の起動前に 18 件、起動後に 2 件の移行を実行。PostgreSQL、Redis、nginx、Mastodon の各サービスを再起動し、未適用 0、Sidekiq 再試行待ち 0、Web と Streaming の health、アカウント ID、投稿 ID と本文、元画像の SHA-256 を確認した。トップページの JS と CSS 計 29 件を配信元と照合し、integrity 属性があるものは SHA-384 も照合した。再検査の Ansible 結果は changed=0、failed=0。
-- 4.7.2 と 4.7.10 のバックアップを [restore-check](restore-check) で検査。チェックサムを確認し、一時 DB に pg_stat_statements を管理者で作成後、mastodon 権限で復元した。投稿とアカウント ID、アーカイブ内の元画像を照合した。稼働版の巻き戻しや全設定の復旧は未検証。
+- 4.7.2 と 4.7.10 のバックアップを [restore-check](restore-check) で検査。チェックサムを確認し、一時 DB に pg_stat_statements を管理者で作成後、mastodon 権限で復元した。投稿とアカウント ID、アーカイブ内の元画像を照合した。後続の[障害試験](../../docs/final-check.md)で 4.7.10 への巻き戻しも確認した。
 
-テスト用ユーザー 1 人と画像 1 枚を使用。実データ、負荷試験、外部連合、メール送信、TLS、ブラウザ操作、OS 再起動は対象外。2 GiB で本番の負荷を処理できるかは別途検証が必要。
+初回はテスト用ユーザー 1 人と画像 1 枚を使用。本番データ、外部連合、メール送信、TLS、ブラウザ操作は対象外。2 GiB で本番の負荷を処理できるかは別途検証が必要。
 
 ## 稼働中の VM を確認する
 
@@ -49,3 +49,41 @@ ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e native_action=upg
 ```
 
 バックアップやビルドで失敗した場合は旧サービスの再起動を試みる。DB 移行開始後は自動で戻さない。復元検査はゲストで `sudo bash /tmp/native/restore-check 4.7.10 "$snapshot"` のように実行する。snapshot は /var/backups/mastodon 直下の対象ディレクトリ名。検査用 DB は終了時に削除する。
+
+## VM の新規作成と検証の自動化
+
+ホストには KVM 利用権限、qemu-system-x86_64、qemu-img、genisoimage、SSH、curl、Python の cryptography、ansible-core が必要。
+公式チェックサムと照合済みの Jammy amd64 cloud image を読み取り専用のベースとして保持する。
+リポジトリ直下から未使用の絶対パスを指定する。ホストの 127.0.0.1:22473 を専用に使う。
+仮想ディスク、ゲスト用の鍵、初期設定 ISO は作成先の非公開ディレクトリに置かれる。Git に追加しない。
+
+```bash
+lab/native/create-vm "$HOME/.local/share/mstdn-rehearsal" "$HOME/images/jammy-server-cloudimg-amd64.img"
+```
+
+[create-vm](create-vm) は鍵生成、cloud-init、仮想ディスク作成、VM 起動、[provision](provision)、
+native_action=all、verify を順に実行する。停止は作成先のディレクトリで
+`ssh -F ssh.conf lab 'sudo poweroff'`、停止完了後の再開は `./boot` を使う。
+VM を作成済みの場合は専用の ssh.conf と hosts.ini を配置したディレクトリを
+`lab/native/provision` に渡して依存導入から実行できる。初期化済みのゲストには再実行しない。
+
+任意の第 3 引数として同じ環境で作成した信頼済み runtime.tar の絶対パスを指定できる。
+この場合は Ruby、Redis、libvips、Bundler と Yarn のキャッシュを再利用する。
+アーカイブのトップレベルは mastodon ホームの .rbenv、.cache、.yarn、shared/bundle と /opt の native。
+DB、Redis データ、メディア、アプリ設定、リリースツリーは含めない。転送時の SHA-256 は出所を保証しない。
+
+## 障害試験・負荷試験
+
+[試験結果と適用前の確認項目](../../docs/final-check.md)も参照。
+専用 VM の 5.0.4 上だけで実行する。スクリプトはゲストの /usr/local/share に配置する。
+rollback-drill はサービスを停止して DB・メディア・Redis を一時的に切り替える。
+元の 5.0.4 は退避し、終了時に戻す。調査用 DB と /var/lib/mastodon-drill.* を残す。
+対象の 4.7.10 のバックアップと現在の鍵・投稿履歴が同一の実験に属することを確認する。
+volume.rb は検証用アカウントと投稿を追加し、load.py は読み取りのみを行う。
+
+```bash
+cd /tmp
+sudo bash /usr/local/share/rollback-drill "$snapshot"
+sudo -Hu mastodon lab-run live bundle exec rails runner /usr/local/share/volume.rb
+sudo -Hu mastodon python3 /usr/local/share/load.py
+```

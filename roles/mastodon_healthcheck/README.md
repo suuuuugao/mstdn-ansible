@@ -40,3 +40,11 @@ all:
       mastodon_healthcheck_extra_urls:
         - http://127.0.0.1:4000/api/v1/streaming/health
 ```
+
+## 再起動後のバージョン確認
+
+`mastodon_healthcheck_instance_url` に同じインスタンスの /api/v2/instance の URL、
+`mastodon_healthcheck_expected_version` に `"5.0.4"` のように v なしの期待値を指定すると、
+JSON の version が一致するまで 5 秒間隔で最大 42 回再試行します。
+この検査は明示的に設定したときだけ実行され、一致しなければ strict の設定にかかわらず失敗します。
+HTTP リダイレクトは追いません。Web・Streaming の health と組み合わせてください。

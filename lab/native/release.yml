@@ -58,11 +58,28 @@
           ansible.builtin.command:
             argv: [runuser, -u, mastodon, --, /usr/bin/time, -v, lab-build, "{{ release }}", "{{ item }}"]
             chdir: /tmp
-          loop: [bundle, yarn, assets]
+          loop: "{{ ['bundle', 'yarn'] if release == '5.0.4' else ['bundle', 'yarn', 'assets'] }}"
           loop_control:
             break_when: build_step is failed
           register: build_step
           changed_when: true
+
+        - name: Use the application role for the low-memory 5.0.4 build
+          ansible.builtin.include_role:
+            name: mastodon_app_packages
+            tasks_from: compile
+            apply:
+              environment:
+                BUNDLE_PATH: /home/mastodon/shared/bundle
+                BUNDLE_FROZEN: 'true'
+                BUNDLE_WITHOUT: development:test
+          vars:
+            mastodon_app_version: v5.0.4
+            mastodon_app_build_services: "{{ lab_services }}"
+            mastodon_app_path: /home/mastodon/releases/5.0.4
+            mastodon_app_rbenv_root: /home/mastodon/.rbenv
+            mastodon_app_node_bin_dir: /opt/node/bin
+          when: release == '5.0.4'
 
       rescue:
         - name: Bring the previous release back up after a backup or build failure
@@ -138,15 +155,18 @@
         msg: "{{ (pre.stdout_lines + post.stdout_lines) | select('search', ' migrated ') | list }}"
       when: release == '5.0.4'
 
-- name: Wait for the cached instance document to report the active version
-  ansible.builtin.uri:
-    url: http://127.0.0.1:8080/api/v2/instance
-    use_proxy: false
-    timeout: 5
-  register: instance_doc
-  until: instance_doc.json.version | default('') == release
-  retries: 42
-  delay: 5
+- name: Verify the real services and wait for the instance cache
+  ansible.builtin.include_role:
+    name: mastodon_healthcheck
+  vars:
+    mastodon_healthcheck_services: "{{ lab_services + ['lab-redis', 'nginx', 'postgresql@14-main'] }}"
+    mastodon_healthcheck_db_mode: ready
+    mastodon_healthcheck_db_name: mastodon_lab
+    mastodon_healthcheck_strict: true
+    mastodon_healthcheck_http_url: http://127.0.0.1:8080/health
+    mastodon_healthcheck_extra_urls: [http://127.0.0.1:8080/api/v1/streaming/health]
+    mastodon_healthcheck_instance_url: http://127.0.0.1:8080/api/v2/instance
+    mastodon_healthcheck_expected_version: "{{ release }}"
 
 - name: Check data and create a post only on a new installation or upgrade
   ansible.builtin.command:

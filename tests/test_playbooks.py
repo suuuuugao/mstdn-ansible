@@ -14,6 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/instance":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"version":"5.0.4"}')
+            return
         self.send_response(int(self.path[1:]))
         self.end_headers()
 
@@ -75,6 +81,8 @@ class Playbooks(unittest.TestCase):
             file.touch()
             file.chmod(0o700)
         self.assertIn('"_missing_runtime": []', self.run_play("plan"))
+        self.variables["mastodon_app_low_memory_assets"] = True
+        self.assertIn("Require the reviewed release", self.run_play("update", False))
         self.variables["mastodon_app_version"] = "v5.0.0"
         cross = self.run_play("plan")
         self.assertIn("two_phase", cross)
@@ -147,6 +155,10 @@ class Playbooks(unittest.TestCase):
 
     def test_health(self):
         url = self.mock_services()
+        self.run_play("check")
+        self.variables.update(mastodon_healthcheck_expected_version="5.0.4")
+        self.run_play("check", False)
+        self.variables.update(mastodon_healthcheck_instance_url=url + "instance")
         self.run_play("check")
         self.variables.update(mastodon_healthcheck_db_mode="ready",
                               mastodon_healthcheck_extra_urls=[url + "500"])

@@ -7,3 +7,7 @@
 
 - name: Include tasks
   ansible.builtin.include_tasks: install_ruby_packages.yml
+
+- name: Build Mastodon 5.0.4 assets in a stopped deployment
+  when: mastodon_app_low_memory_assets | bool
+  ansible.builtin.include_tasks: compile.yml
