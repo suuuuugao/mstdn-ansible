@@ -24,3 +24,5 @@ ansible-playbook -i inventory.yml mastodon_setup.yml
 ## 運用
 
 [更新の事前確認](docs/upgrade.md) ・ [版ごとの更新メモ](docs/releases.md) ・ [稼働確認](roles/mastodon_healthcheck/README.md) ・ [変更履歴](CHANGELOG.md)
+
+[Docker 版のアップグレード検証環境](lab/README.md)

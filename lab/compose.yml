@@ -1,0 +1,59 @@
+name: mstdn-upgrade-lab
+x-rails: &rails
+  image: ghcr.io/mastodon/mastodon:${LAB_TAG:?}
+  env_file: ["${LAB_ENV:?}"]
+  volumes: [media:/opt/mastodon/public/system]
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+services:
+  db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_DB: mastodon_lab
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LAB_PASSWORD:?}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "mastodon_lab", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    volumes: [queue:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  web:
+    <<: *rails
+    command: bundle exec puma -C config/puma.rb
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  worker:
+    <<: *rails
+    command: bundle exec sidekiq
+  streaming:
+    image: ghcr.io/mastodon/mastodon-streaming:${LAB_TAG:?}
+    env_file: ["${LAB_ENV:?}"]
+    command: node ./streaming/index.js
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4000/api/v1/streaming/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+networks:
+  default:
+    internal: true
+volumes:
+  database:
+  queue:
+  media:

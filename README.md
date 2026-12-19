@@ -24,3 +24,5 @@ ansible-playbook -i inventory.yml mastodon_setup.yml
 ## Operations
 
 [Upgrade planning](docs/upgrade.md) · [Release matrix](docs/releases.md) · [Health checks](roles/mastodon_healthcheck/README.md) · [Changelog](CHANGELOG.md) (Japanese)
+
+[Local Docker upgrade lab (Japanese)](lab/README.md)
