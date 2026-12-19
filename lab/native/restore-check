@@ -1,0 +1,38 @@
+#!/bin/bash
+# Restore a trusted lab snapshot to a new, short-lived PostgreSQL database.
+set -euo pipefail
+[[ $EUID == 0 && $(hostname) == mastodon-jammy ]]
+version=${1:?Expected 4.7.2 or 4.7.10}
+snapshot=${2:?Expected a snapshot directory name}
+[[ $version == 4.7.2 || $version == 4.7.10 ]]
+[[ $snapshot =~ ^[0-9]{8}T[0-9]{6}(-before-[0-9.]+)?$ ]]
+path="/var/backups/mastodon/$snapshot"
+[[ ! -L $path && $(stat -c '%a:%u' "$path") == 700:0 ]]
+(
+  cd "$path"
+  sha256sum database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz | cmp - SHA256SUMS
+)
+cd /tmp
+db="native_restore_$$_${version//./_}"
+runuser -u postgres -- createdb -O mastodon "$db"
+trap 'runuser -u postgres -- dropdb "$db"' EXIT
+# The lab dump may contain extensions owned by postgres. Do not elevate the restore user.
+runuser -u postgres -- psql -Xq -v ON_ERROR_STOP=1 -d "$db" -c 'CREATE EXTENSION pg_stat_statements'
+runuser -u mastodon -- pg_restore --single-transaction --no-comments --no-owner -d "$db" < "$path/database.dump"
+image=$(tar tzf "$path/public_system.tar.gz" | grep '/original/.*png$')
+digest=$(tar xOzf "$path/public_system.tar.gz" "$image" | sha256sum | cut -d' ' -f1)
+runuser -u mastodon -- python3 - "$version" "$db" "$digest" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+version, db, digest = sys.argv[1:]
+expected = json.loads((Path.home() / "log" / (version + ".json")).read_text())
+sql = "SELECT id, account_id, text FROM statuses ORDER BY id"
+rows = subprocess.check_output(["psql", "-XAt", "-d", db, "-c", sql], text=True).splitlines()
+posts = {text: id_ for id_, author, text in (row.split("|", 2) for row in rows) if author == expected["account"]}
+if posts != expected["posts"] or digest != expected["media"]:
+    raise SystemExit("Restored content differs from the saved fixture")
+print(f"{version}: {len(posts)} posts, account ID and archived media verified")
+PY

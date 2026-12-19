@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+[[ "$(id -un)" == mastodon && "$(hostname)" == mastodon-jammy && "$HOME" == /home/mastodon ]]
+version=$1
+case "$version" in
+  4.7.2|4.7.10|5.0.4) ;;
+  *) exit 2 ;;
+esac
+release="$HOME/releases/$version"
+export PATH="/opt/node/bin:/opt/ffmpeg-static:/opt/native/bin:$HOME/.rbenv/shims:/usr/local/bin:/usr/bin:/bin"
+export RAILS_ENV=production NODE_ENV=production MALLOC_ARENA_MAX=2
+export YARN_NETWORK_CONCURRENCY=8 YARN_TASK_POOL_CONCURRENCY=2 RAYON_NUM_THREADS=2
+export NODE_OPTIONS="--max-old-space-size=1152"
+export BUNDLE_JOBS=2 BUNDLE_FROZEN=true BUNDLE_WITHOUT=development:test
+export BUNDLE_BUILD__CHARLOCK_HOLMES=--with-cxxflags=-std=c++17
+export BUNDLE_BUILD__NOKOGIRI=--use-system-libraries
+export BUNDLE_PATH="$HOME/shared/bundle"
+export BUNDLE_RETRY=3
+if [[ $2 == unpack ]]; then
+  mkdir "$release"
+  tar xf "$HOME/sources/v$version.tgz" -C "$release" --strip-components=1
+  mkdir -p "$HOME/shared/system"
+  ln -s "$HOME/shared/system" "$release/public/system"
+  install -m 0600 "$HOME/shared/env" "$release/.env.production"
+  exit
+fi
+cd "$release"
+case "$2" in
+  yarn) yarn install --immutable ;;
+  bundle) bundle install ;;
+  assets)
+    if [[ $version == 5.0.4 ]]; then
+      # Separate the three upstream tasks so Rails and Yarn do not occupy RAM during Vite.
+      bundle exec rails runner 'Rails.application.assets.processor.process'
+      # Keep production minification and omit optional source maps and size reporting.
+      LD_PRELOAD=libjemalloc.so.2 MALLOC_CONF=narenas:2,dirty_decay_ms:0,muzzy_decay_ms:0 \
+        RAYON_NUM_THREADS=1 node --max-old-space-size=640 --max-semi-space-size=4 --input-type=module -e '
+        import { build } from "vite";
+        await build({ mode: "production", build: { sourcemap: false, reportCompressedSize: false } });
+      '
+      bundle exec rails assets:generate_static_pages
+    else
+      bundle exec rails assets:precompile
+    fi
+    ;;
+  *) exit 2 ;;
+esac

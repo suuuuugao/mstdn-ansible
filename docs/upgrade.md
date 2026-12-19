@@ -1,5 +1,7 @@
 # 更新の事前確認
 
+[Ubuntu 22.04・2 GiB の非 Docker 環境での実測と制約](../lab/native/README.md)も参照してください。
+
 リポジトリ直下で、SSH 接続先を指定した[確認用インベントリ](../roles/mastodon_healthcheck/README.md)を使います。
 対象を 1 台に限定し、既存のサービスを停止せずに確認できます。
 

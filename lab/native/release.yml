@@ -1,0 +1,161 @@
+---
+- name: Validate release and action
+  ansible.builtin.assert:
+    that:
+      - native_action in ['all', 'install', 'upgrade', 'verify']
+      - release in ['4.7.2', '4.7.10', '5.0.4']
+      - native_action != 'install' or release == '4.7.2'
+      - native_action != 'upgrade' or release != '4.7.2'
+
+- name: Build the requested source release
+  when: native_action in ['all', 'install', 'upgrade']
+  block:
+    - name: Check if a previous release is present
+      ansible.builtin.stat:
+        path: /home/mastodon/live
+      register: live
+
+    - name: Require the previous version or an empty installation
+      ansible.builtin.assert:
+        that:
+          - >-
+            (release == '4.7.2' and not live.stat.exists) or
+            (release != '4.7.2' and live.stat.lnk_source | default('') ==
+            '/home/mastodon/releases/' ~ ('4.7.2' if release == '4.7.10' else '4.7.10'))
+
+    - name: Check the old deployment before taking it offline
+      ansible.builtin.command:
+        argv: [runuser, -u, mastodon, --, python3, /usr/local/share/mastodon-check.py,
+               "{{ '4.7.2' if release == '4.7.10' else '4.7.10' }}"]
+        chdir: /tmp
+      changed_when: false
+      when: release != '4.7.2'
+
+    - name: Unpack a fresh source tree
+      ansible.builtin.command:
+        argv: [runuser, -u, mastodon, --, lab-build, "{{ release }}", unpack]
+        creates: "/home/mastodon/releases/{{ release }}"
+        chdir: /tmp
+
+    - name: Prepare a separate tree before changing the database
+      block:
+        - name: Stop services for the low-memory build
+          ansible.builtin.systemd_service:
+            name: "{{ item }}"
+            state: stopped
+          loop: "{{ lab_services }}"
+          when: release != '4.7.2'
+
+        - name: Back up the stopped deployment
+          ansible.builtin.include_role:
+            name: mastodon_backup
+          vars:
+            mastodon_backup_db_name: mastodon_lab
+            mastodon_backup_timestamp: "{{ ansible_facts.date_time.iso8601_basic_short }}-before-{{ release }}"
+          when: release != '4.7.2'
+
+        - name: Build dependencies and assets in sequence
+          ansible.builtin.command:
+            argv: [runuser, -u, mastodon, --, /usr/bin/time, -v, lab-build, "{{ release }}", "{{ item }}"]
+            chdir: /tmp
+          loop: [bundle, yarn, assets]
+          loop_control:
+            break_when: build_step is failed
+          register: build_step
+          changed_when: true
+
+      rescue:
+        - name: Bring the previous release back up after a backup or build failure
+          ansible.builtin.systemd_service:
+            name: "{{ item }}"
+            state: started
+          loop: "{{ lab_services }}"
+          when: release != '4.7.2'
+
+        - name: Stop the upgrade before any migrations
+          ansible.builtin.fail:
+            msg: "Preparation of {{ release }} failed at {{ ansible_failed_task.name }}."
+
+    - name: Report build memory and elapsed time
+      ansible.builtin.debug:
+        msg: "{{ item.stderr_lines | select('search', 'Maximum resident|Elapsed') | list }}"
+      loop: "{{ build_step.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Initialize the new lab schema
+      ansible.builtin.command:
+        argv: [runuser, -u, mastodon, --, lab-run, "{{ release }}", bundle, exec, rails, 'db:schema:load', 'db:seed']
+        chdir: /tmp
+      changed_when: true
+      when: release == '4.7.2'
+
+    - name: Run pre-deployment migrations for Mastodon 5
+      ansible.builtin.command:
+        argv: [runuser, -u, mastodon, --, env, SKIP_POST_DEPLOYMENT_MIGRATIONS=true, lab-run, "{{ release }}", bundle, exec, rails, 'db:migrate']
+        chdir: /tmp
+      register: pre
+      changed_when: true
+      when: release == '5.0.4'
+
+    - name: Activate the new tree
+      ansible.builtin.file:
+        src: "/home/mastodon/releases/{{ release }}"
+        dest: /home/mastodon/live
+        state: link
+        owner: mastodon
+        group: mastodon
+        follow: false
+
+    - name: Start guest services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: "{{ lab_services }}"
+
+    - name: Wait for both nginx upstreams
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080{{ item }}"
+        use_proxy: false
+        timeout: 5
+      register: ready
+      until: ready.status | default(-1) == 200
+      retries: 40
+      delay: 2
+      loop: [/health, /api/v1/streaming/health]
+
+    - name: Finish post-deployment migrations for Mastodon 5
+      ansible.builtin.command:
+        argv: [runuser, -u, mastodon, --, lab-run, "{{ release }}", bundle, exec, rails, 'db:migrate']
+        chdir: /tmp
+      changed_when: true
+      register: post
+      when: release == '5.0.4'
+
+    - name: Report migrations performed
+      ansible.builtin.debug:
+        msg: "{{ (pre.stdout_lines + post.stdout_lines) | select('search', ' migrated ') | list }}"
+      when: release == '5.0.4'
+
+- name: Wait for the cached instance document to report the active version
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8080/api/v2/instance
+    use_proxy: false
+    timeout: 5
+  register: instance_doc
+  until: instance_doc.json.version | default('') == release
+  retries: 42
+  delay: 5
+
+- name: Check data and create a post only on a new installation or upgrade
+  ansible.builtin.command:
+    argv: [runuser, -u, mastodon, --, env, "LAB_SEED={{ 'no' if native_action == 'verify' else 'yes' }}",
+           python3, /usr/local/share/mastodon-check.py, "{{ release }}"]
+    chdir: /tmp
+  register: verified
+  changed_when: native_action != 'verify'
+
+- name: Report the current state
+  ansible.builtin.debug:
+    msg: "{{ verified.stdout | from_json }}"

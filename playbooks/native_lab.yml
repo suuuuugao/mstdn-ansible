@@ -1,0 +1,50 @@
+---
+- name: Upgrade Mastodon in the dedicated Jammy KVM guest
+  hosts: native_mastodon_lab
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Require a single loopback SSH target before connecting
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - ansible_host == "127.0.0.1"
+          - ansible_connection == "ssh"
+          - ansible_port | int == 22472
+
+    - name: Identify the guest
+      ansible.builtin.setup:
+  tasks:
+    - name: Check the disposable VM identity
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.hostname == 'mastodon-jammy'
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version == '22.04'
+          - ansible_facts.memtotal_mb >= 1800 and ansible_facts.memtotal_mb <= 2048
+          - ansible_facts.processor_vcpus == 3
+          - ansible_facts.virtualization_role == 'guest'
+          - ansible_facts.virtualization_type == 'kvm'
+          - ansible_facts.swaptotal_mb == 0
+          - ansible_host == '127.0.0.1'
+
+    - name: Prepare services only on explicit installation or upgrade
+      ansible.builtin.include_tasks: ../lab/native/infrastructure.yml
+      when: native_action in ['install', 'upgrade', 'all'] and not ansible_check_mode
+
+    - name: Read the active lab release
+      ansible.builtin.stat:
+        path: /home/mastodon/live
+      register: current
+      when: native_action == 'verify'
+
+    - name: Exercise the selected release
+      ansible.builtin.include_tasks: ../lab/native/release.yml
+      loop: "{{ ['4.7.2', '4.7.10', '5.0.4'] if native_action == 'all' else [native_version] }}"
+      loop_control:
+        loop_var: release
+      when: not ansible_check_mode
+  vars:
+    native_action: verify
+    native_version: "{{ current.stat.lnk_source | basename if native_action == 'verify' else '4.7.2' }}"
+    lab_services: [mastodon-web, mastodon-sidekiq01, mastodon-streaming@4000]
