@@ -1,33 +1,175 @@
-# Ansible Playbook for Mastodon
+# Mastodon on Ubuntu with Ansible
 
 [![Ansible CI](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml)
+[日本語](README_ja.md) · [Changelog](CHANGELOG.md) · [AGPL-3.0](LICENSE)
 
-Other language:  
-[日本語](README_ja.md)
+Install [Mastodon](https://joinmastodon.org/) from source and run Web, Sidekiq and Streaming as systemd services. Each playbook handles one operation, so you can check a running instance, plan an upgrade or verify a backup independently.
 
-## Overview
+Start with [setup](#setup). For a running instance, go to [health checks](#health-checks). For a new server, follow [first installation](#first-installation).
 
-This Ansible playbook was created to build and operate the distributed social network service "[Mastodon](https://joinmastodon.org/)".
+| Task | Playbook | What happens on the host |
+|---|---|---|
+| [Check a running instance](#health-checks) | [check.yml](playbooks/check.yml) | Probe systemd, PostgreSQL, Redis and HTTP endpoints |
+| [Review a target release](#plan-an-upgrade) | [plan.yml](playbooks/plan.yml) | Read the source version, intervening releases and runtime requirements |
+| [Take a backup](#back-up-and-verify-a-snapshot) | [backup.yml](playbooks/backup.yml) | Write a new snapshot to the target host |
+| [Upgrade Mastodon](#apply-an-upgrade) | [update.yml](playbooks/update.yml) | Switch source, install dependencies, migrate, restart and verify |
+| [Check or restore a snapshot](#back-up-and-verify-a-snapshot) | [restore.yml](playbooks/restore.yml) | Inspect with `--check`. An actual restore overwrites the database and files |
+| [Set up a new server](#first-installation) | [install.yml](playbooks/install.yml) | Configure OS packages, PostgreSQL, Mastodon and systemd |
 
-[The official Mastodon repository is available for automation with Ansible](https://github.com/mastodon/mastodon-ansible), but it has hardly been updated in the last few years.
+## Setup
 
-It is also not maintainable or scalable because it is written in a very specific way and not based on Ansible best practices.
-
-The goal of this project is to publish a new playbook for running a mastodon server.
-
-## How to use
-
-Review [inventory changes and tests](docs/operations.md) and [Vault settings](docs/vault-usage.md) before deployment.
+On the control machine, install Git, Python 3.12 and venv. These commands use the same Ansible version as CI. Run subsequent commands from the repository root.
 
 ```bash
+git clone https://github.com/suuuuugao/mstdn-ansible.git
+cd mstdn-ansible
+python3 -m venv "$HOME/.venvs/mstdn-ansible"
+source "$HOME/.venvs/mstdn-ansible/bin/activate"
+python3 -m pip install -r requirements-ci.txt
 ansible-galaxy collection install -r requirements.yml
-ansible-playbook -i inventory.yml mastodon_setup.yml --ask-vault-pass
 ```
 
-> **Note**: `mastodon-setup.yml` (old monolithic playbook) has been moved to `legacy/` for reference only.
+The target is an Ubuntu 22.04 or 24.04 host with Python 3, systemd and an SSH account. Installation, upgrades, backups and restores use sudo. Add `--ask-become-pass` if sudo requires a password.
 
-## Operations
+### Create an inventory
 
-[Upgrade planning](docs/upgrade.md) · [Release matrix](docs/releases.md) · [Health checks](roles/mastodon_healthcheck/README.md) · [Changelog](CHANGELOG.md) (Japanese)
+Keep host-specific settings outside the checkout. Use the same shell for the examples below.
 
-[Local Docker upgrade lab (Japanese)](lab/README.md) · [Ubuntu 22.04 KVM upgrade lab (Japanese)](lab/native/README.md)
+```bash
+site="$HOME/.config/mstdn-ansible/staging"
+inventory="$site/hosts.yml"
+mkdir -p -m 700 "$site"
+```
+
+Save the following as `$inventory`. Replace the SSH destination, user, service names and ports with your own. The examples use `staging` as the Ansible host alias.
+
+```yaml
+all:
+  hosts:
+    staging:
+      ansible_host: staging.example.org
+      ansible_user: deploy
+      mastodon_app_path: /home/mastodon/live
+      mastodon_app_services: [mastodon-web, mastodon-sidekiq, mastodon-streaming]
+      mastodon_healthcheck_services: "{{ mastodon_app_services }}"
+      mastodon_healthcheck_db_mode: ready
+      mastodon_healthcheck_strict: true
+      mastodon_healthcheck_http_url: http://127.0.0.1:3000/health
+      mastodon_healthcheck_extra_urls:
+        - http://127.0.0.1:4000/api/v1/streaming/health
+```
+
+```bash
+ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --list-hosts
+```
+
+Check that the only host listed is `staging`. If the host is new, skip to [first installation](#first-installation).
+
+## Health checks
+
+```bash
+ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
+```
+
+The probes run even in check mode. The target needs `pg_isready` to check whether PostgreSQL accepts connections and `redis-cli` to send a Redis PING. The example enables strict mode so any failed check fails the play. See [health check settings](roles/mastodon_healthcheck/README.md) to run `SELECT 1` or verify the running version through the instance API.
+
+## Plan an upgrade
+
+Choose a target from the [release matrix and upstream notes](docs/releases.md). This example uses `v5.0.4`.
+
+```bash
+target=v5.0.4
+ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
+  -e "mastodon_app_version=$target"
+ansible-playbook -i "$inventory" playbooks/update.yml --limit staging --check \
+  -e "mastodon_app_version=$target"
+```
+
+`plan.yml` reads the version from the checked-out source. Review the intervening release steps and `mastodon_plan_missing_runtime`. Prepare the required Ruby, Node.js, Bundler and Yarn versions before upgrading. Set `mastodon_app_rbenv_root` and `mastodon_app_yarn_bin` if they are outside the default anyenv tree.
+
+## Back up and verify a snapshot
+
+Review the [backup prerequisites](roles/mastodon_backup/README.md). Pause writes first if the database and files must represent the same point in time.
+
+- The backup requires a regular `.env.production` file and a `public/system` directory.
+- Restore destinations must be existing directories. If `live` is a symlink, run `readlink -e /home/mastodon/live` on the host, verify the intended destination and set `mastodon_restore_app_path` to its resolved path.
+
+```bash
+snapshot=$(date -u +%Y%m%dT%H%M%S)
+ansible-playbook -i "$inventory" playbooks/backup.yml --limit staging \
+  -e "mastodon_backup_timestamp=$snapshot"
+ansible-playbook -i "$inventory" playbooks/restore.yml --limit staging --check \
+  -e "mastodon_restore_backup_timestamp=$snapshot"
+```
+
+The snapshot lives on the target under `/var/backups/mastodon/<timestamp>/`. By default it includes the PostgreSQL dump, `.env.production`, `public/system`, nginx `sites-available` and `mastodon-*.service` files. It contains secrets. Keep an encrypted copy off the host.
+
+- If you use a custom database name, application path or service list, adjust both the [backup](roles/mastodon_backup/defaults/main.yml) and [restore](roles/mastodon_restore/defaults/main.yml) settings.
+- Back up Redis, external object storage, systemd drop-ins and the optional nginx template's `conf.d` directory separately.
+- `restore.yml --check` inspects checksums, archives and destination directories. For an actual restore, remove `--check` and explicitly set `mastodon_restore_confirm=true`. **Restores overwrite both database objects and files.** Rehearse on an [isolated restore host](roles/mastodon_restore/README.md) first.
+
+## Apply an upgrade
+
+Use the `$target` from [upgrade planning](#plan-an-upgrade). Upgrade one host at a time during a restart window, after verifying your backup and recovery procedure.
+
+```bash
+ansible-playbook -i "$inventory" playbooks/update.yml --limit staging \
+  -e "mastodon_app_version=$target"
+ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
+```
+
+The update preserves `.env.production`, nginx configuration and systemd units. For a two-phase migration it waits for HTTP and service checks to pass after restart before applying post-deployment migrations. Rollback is manual. Read the [retry procedure and low-memory build requirements](docs/upgrade.md) before retrying a failed update.
+
+## First installation
+
+**Use this procedure only on a new host.** The install playbook upgrades OS packages and, by default, provisions an application user with UID 2000, PostgreSQL 15 and a database role. Check that the UID is free. Arrange Redis, release-specific media tools, mail delivery, DNS and TLS.
+
+### Prepare settings and secrets
+
+Copy the [sample settings](group_vars/all/main.yml). Edit `$site/install.yml` to select the domain, Mastodon, Ruby and Node.js versions, paths, database, Redis and SMTP settings. In the editor opened by `ansible-vault create`, enter `vault_postgresql_password` and the other secrets you need as YAML. See the [Vault variable map](docs/vault-usage.md).
+
+```bash
+cp -n group_vars/all/main.yml "$site/install.yml"
+ansible-vault create "$site/secrets.yml"
+```
+
+### Prepare the database and assets before starting services
+
+The first pass defers unit installation and restarts. Check user names and paths carefully. Variables passed with `-e` take precedence over the inventory.
+
+```bash
+ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
+  --skip-tags mastodon_services -e '{"mastodon_app_services":[]}'
+```
+
+Back up the [generated environment file and keys](roles/mastodon_app_config/README.md) securely. On the target host, as the application user in the source directory, initialize **only a new, empty database** and compile the assets. These commands assume a standard build. See the [2 GiB lab notes](lab/native/README.md) for memory constraints.
+
+```bash
+cd /home/mastodon/live
+RAILS_ENV=production bundle exec rails db:setup
+RAILS_ENV=production bundle exec rails assets:precompile
+```
+
+### Install services
+
+Back on the control machine, review the [systemd units and optional nginx site](roles/mastodon_app_systemd/README.md). To enable nginx configuration, install nginx first and set `mastodon_manage_nginx: true`.
+
+```bash
+ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
+  --tags mastodon_services
+```
+
+Configure startup at boot, TLS termination and an administrator account before going live. Run the [health checks](#health-checks). The interactive setup wizard in [Mastodon's source installation guide](https://docs.joinmastodon.org/admin/install/) also generates `.env.production`. Preserve the keys you already created.
+
+The original [mastodon_setup.yml](mastodon_setup.yml) entry point imports the same `install.yml`. Using the repository's [inventory.yml](inventory.yml) requires the password for the adjacent `group_vars/all/vault.yml`.
+
+## Testing and development
+
+- Use [staging.yml](playbooks/staging.yml) to rehearse on an isolated copy. Review the [dedicated inventory and prerequisites](docs/upgrade.md#検証機での更新リハーサル) first.
+- The [Ubuntu 22.04, 2 GiB KVM lab](lab/native/README.md) and [Docker lab](lab/README.md) cover 4.7.2 → 4.7.10 → 5.0.4.
+- The [verification report](docs/final-check.md) covers the 4.7.10 → 5.0.4 upgrade with `update.yml`, including database migrations, posts, media and repeat runs.
+- See the [variable migration table and local CI instructions](docs/operations.md) for lint, syntax checks, role tests and restore drills.
+
+The operational guides and lab reports are in Japanese.
