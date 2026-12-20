@@ -60,3 +60,15 @@ python3 -B -m unittest discover -s tests -v
 Docker が使える環境では `PG_MAJOR=14 bash tests/restore-drill.sh` と
 `PG_MAJOR=16 bash tests/restore-drill.sh` で、ネットワークから隔離した PostgreSQL の復元も確認できます。
 GitHub Actions の検証ジョブは公開リポジトリの標準 Ubuntu ランナーで実行します。
+
+## 構築前の読み取り専用チェック
+
+新規構築で使うインベントリ、設定、Vault を指定して、次のコマンドで対象 OS と設定を確認できます。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check --tags mastodon_preflight \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass
+```
+
+通常の構築でもパッケージ変更前に同じ検査を行います。サービス設定などのタグ単独実行では構築用の版指定は不要です。
+この検査はパッケージの提供状況や実際のビルド結果を保証しません。ソース取得後にロールが lockfile を検査します。
