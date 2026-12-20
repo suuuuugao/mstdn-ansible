@@ -1,0 +1,67 @@
+---
+- name: Check for unowned PostgreSQL sources before changing APT
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.{list,sources}; do
+        [[ -f "$source" ]] || continue
+        if [[ "$source" == /etc/apt/sources.list.d/mastodon-pgdg.sources ]]; then
+          [[ ! -L "$source" ]] && grep -Fxq '# Managed by mastodon_db_packages' "$source" || exit 1
+        elif [[ "$source" == /etc/apt/sources.list.d/postgresql.list ]]; then
+          [[ ! -L "$source" ]] || exit 1
+          awk -v legacy="$LEGACY" '!/^[[:space:]]*(#|$)/ && $0 != legacy && /apt[.]postgresql[.]org/ {exit 1}' "$source"
+        elif grep -Eq '^[[:space:]]*[^#[:space:]].*apt[.]postgresql[.]org' "$source"; then
+          echo "Review the existing PGDG configuration in $source before enabling this role." >&2
+          exit 1
+        fi
+      done
+  environment:
+    LEGACY: "{{ mastodon_db_packages_legacy_source }}"
+  changed_when: false
+  check_mode: false
+
+- name: Create the repository key directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the verified PostgreSQL archive signing key
+  ansible.builtin.get_url:
+    url: "{{ mastodon_db_packages_key_url }}"
+    dest: /etc/apt/keyrings/mastodon-pgdg.asc
+    checksum: sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
+    owner: root
+    group: root
+    mode: "0644"
+  register: mastodon_db_packages_key
+
+- name: Retire only the exact legacy entry written by this role
+  ansible.builtin.lineinfile:
+    path: /etc/apt/sources.list.d/postgresql.list
+    line: "{{ mastodon_db_packages_legacy_source }}"
+    state: absent
+
+- name: Bind the PGDG source to its own key
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/mastodon-pgdg.sources
+    content: |
+      # Managed by mastodon_db_packages
+      Types: deb
+      URIs: https://apt.postgresql.org/pub/repos/apt
+      Suites: {{ ansible_facts.distribution_release }}-pgdg
+      Components: main
+      Signed-By: /etc/apt/keyrings/mastodon-pgdg.asc
+    owner: root
+    group: root
+    mode: "0644"
+  register: mastodon_db_packages_source
+
+- name: Refresh APT before resolving PostgreSQL packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ 0 if mastodon_db_packages_key.changed or mastodon_db_packages_source.changed else 3600 }}"
+  when: not ansible_check_mode

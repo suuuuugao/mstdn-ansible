@@ -15,7 +15,7 @@ Mastodon が必要とするビルド依存パッケージをインストール�
 必要変数
 --------
 
-ユーザ設定変数なし。内部変数のみ (`vars/main.yml`):
+ユーザ設定変数`mastodon_pgdg` で配布元の設定だけを適用できます。内部変数のみ (`vars/main.yml`):
 
 | 変数名 | 値 | 説明 |
 |--------|----|------|
@@ -36,8 +36,8 @@ Mastodon が必要とするビルド依存パッケージをインストール�
 
 | パス | 内容 |
 |------|------|
-| `/etc/apt/trusted.gpg.d/` | PostgreSQL 署名キーを追加 |
-| `/etc/apt/sources.list.d/postgresql.list` | PGDG リポジトリエントリ |
+| `/etc/apt/keyrings/mastodon-pgdg.asc` | PGDG 専用の鍵 |
+| `/etc/apt/sources.list.d/mastodon-pgdg.sources` | HTTPS と Signed-By を指定 |
 
 systemd / nginx / postgresql への影響
 --------------------------------------
@@ -48,10 +48,12 @@ systemd / nginx / postgresql への影響
 再実行時の挙動 (冪等性)
 ------------------------
 
-- **add-apt-packages.yml**:
-  - `apt_key`: キーが既に登録済みの場合は `ok`。
-  - `apt_repository`: リポジトリが既に `/etc/apt/sources.list.d/postgresql.list` に存在する場合は `ok`。
-  - `apt` モジュール: パッケージが既にインストール済みの場合は `ok`。
+[公式配布元](https://www.postgresql.org/download/linux/ubuntu/)で鍵のフィンガープリント
+`B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8` を確認し、検証したファイルの SHA-256 を固定しています。
+鍵が更新されたときは公式情報と照合してからチェックサムを更新します。
+旧版が postgresql.list に登録した行だけを除去し、共有の鍵は削除しません。
+別途管理中の PGDG 設定を検出したときは管理元を確認してから再実行してください。
+既存の設定とキャッシュが有効であれば再実行時の変更はありません。
 
 使用 tags
 ---------
