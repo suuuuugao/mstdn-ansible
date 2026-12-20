@@ -2,7 +2,7 @@
 - name: Add an Apt signing key, uses whichever key is at the URL
   become: true
   ansible.builtin.apt_key:
-    url: "{{ __mastodon_db_aptkey_url }}"
+    url: "{{ mastodon_db_packages_key_url }}"
     state: present
 
 - name: Add postgresql repository
@@ -15,5 +15,5 @@
 - name: Install apt packages (postgresql)
   become: true
   ansible.builtin.apt:
-    name: "{{ __mastodon_apt_db_packages }}"
+    name: "{{ mastodon_db_packages_list }}"
     state: present

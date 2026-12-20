@@ -1,32 +1,10 @@
 ---
-federation:
-  local_domain: 'example.com'
-redis:
-  hostname: 'localhost'
-  port: '6379'
-postgresql:
-  hostname: '/var/run/postgresql'
-  username: 'mastodon'
-  db_name: 'mastodon_production'
-  password: 'mastodon123'
-  port: '5432'
-  apt_key:
-    url: 'https://www.postgresql.org/media/keys/ACCC4CF8.asc'
-elasticsearch:
-  enabled: 'false'
-  hostname: 'localhost'
-  port: '9200'
-  username: 'elastic'
-  password: 'password'
-smtp:
-  server: ''
-  port: '587'
-  login: ''
-  password: ''
-  from_address: 'notifications@example.com'
-s3:
-  enabled: 'false'
-  bucket: 'files.example.com'
-  aws_access_key_id: ''
-  aws_secret_access_key: ''
-  alias_host: 'files.example.com'
+# Optional overrides for group_vars/all/main.yml. Keep secrets in Ansible Vault.
+mastodon_app_local_domain: example.com
+mastodon_pg_name: mastodon_production
+mastodon_pg_username: mastodon
+mastodon_redis_hostname: localhost
+mastodon_smtp_server: mail.example.com
+mastodon_smtp_from_address: notifications@example.com
+mastodon_s3_enabled: false
+mastodon_es_enabled: false

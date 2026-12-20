@@ -11,18 +11,19 @@
 
 - name: Locate selected snapshot
   ansible.builtin.set_fact:
-    _restore_src: "{{ mastodon_restore_backup_dir }}/{{ mastodon_restore_backup_timestamp }}"
+    mastodon_restore_src: "{{ mastodon_restore_backup_dir }}/{{ mastodon_restore_backup_timestamp }}"
 
 - name: Verify all five files and archive formats before stopping services
   become: true
   ansible.builtin.shell:
-    chdir: "{{ _restore_src }}"
+    chdir: "{{ mastodon_restore_src }}"
+    executable: /bin/bash
     cmd: |
-      set -eu
+      set -euo pipefail
       for dir in . ..; do
         test "$(stat -c '%a:%u' "$dir")" = "700:$(id -u)"
       done
-      test ! -L {{ _restore_src | quote }}
+      test ! -L {{ mastodon_restore_src | quote }}
       test ! -L {{ mastodon_restore_backup_dir | quote }}
       set -- database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz
       for file in "$@" SHA256SUMS; do
@@ -44,8 +45,8 @@
     - "{{ mastodon_restore_app_path }}"
     - "{{ mastodon_restore_nginx_conf_dir }}"
     - "{{ mastodon_restore_systemd_dir }}"
-  register: _restore_directory
-  failed_when: not (_restore_directory.stat.isdir | default(false))
+  register: mastodon_restore_directory
+  failed_when: not (mastodon_restore_directory.stat.isdir | default(false))
 
 - name: Restore verified data
   become: true
@@ -60,7 +61,7 @@
 
     - name: Restore the database in a single transaction
       ansible.builtin.shell:
-        chdir: "{{ _restore_src }}"
+        chdir: "{{ mastodon_restore_src }}"
         cmd: |
           set -eu
           db_user={{ mastodon_restore_db_user | quote }}
@@ -75,7 +76,7 @@
 
     - name: Restore application secrets without exposing a diff
       ansible.builtin.copy:
-        src: "{{ _restore_src }}/.env.production"
+        src: "{{ mastodon_restore_src }}/.env.production"
         dest: "{{ mastodon_restore_app_path }}/.env.production"
         owner: "{{ mastodon_restore_app_user }}"
         group: "{{ mastodon_restore_app_group }}"
@@ -94,7 +95,7 @@
 
     - name: Restore media into the configured application
       ansible.builtin.unarchive:
-        src: "{{ _restore_src }}/public_system.tar.gz"
+        src: "{{ mastodon_restore_src }}/public_system.tar.gz"
         dest: "{{ mastodon_restore_app_path }}/public/system"
         owner: "{{ mastodon_restore_app_user }}"
         group: "{{ mastodon_restore_app_group }}"
@@ -102,7 +103,7 @@
 
     - name: Restore configuration into existing directories
       ansible.builtin.unarchive:
-        src: "{{ _restore_src }}/{{ item.archive }}"
+        src: "{{ mastodon_restore_src }}/{{ item.archive }}"
         dest: "{{ item.dest }}"
         remote_src: true
       loop:

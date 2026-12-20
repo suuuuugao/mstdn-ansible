@@ -1,7 +1,7 @@
 ---
-__mastodon_db_aptkey_url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+mastodon_db_packages_key_url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
 
-__mastodon_apt_db_packages:
+mastodon_db_packages_list:
 #  - imagemagick
 #  - ffmpeg
   - libpq-dev

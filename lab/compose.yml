@@ -1,3 +1,4 @@
+---
 name: mstdn-upgrade-lab
 x-rails: &rails
   image: ghcr.io/mastodon/mastodon:${LAB_TAG:?}

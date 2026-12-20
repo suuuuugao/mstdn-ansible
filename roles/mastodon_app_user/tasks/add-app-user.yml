@@ -5,17 +5,19 @@
     shell: /bin/bash
     state: present
     uid: 2000
+    home: "{{ mastodon_app_home }}"
     create_home: true
 
 - name: Set home directory permissions
   ansible.builtin.file:
-    path: "/home/{{ mastodon_app_user_name }}"
+    path: "{{ mastodon_app_home }}"
     state: directory
     owner: "{{ mastodon_app_user_name }}"
     group: "{{ mastodon_app_user_name }}"
     mode: '0755'
 
 - name: Set user password
+  no_log: true
   ansible.builtin.user:
     name: "{{ mastodon_app_user_name }}"
     password: "{{ mastodon_app_user_password | password_hash('sha512') }}"

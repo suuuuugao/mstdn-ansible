@@ -5,28 +5,28 @@
   gather_facts: false
   become: false
   vars:
-    lab_action: verify
-    lab_trial: false
+    mastodon_lab_action: verify
+    mastodon_lab_trial: false
   tasks:
     - name: Select a local lab operation
       ansible.builtin.assert:
         that:
-          - lab_action in ['all', 'init', 'patch', 'major', 'verify', 'start', 'stop', 'status']
+          - mastodon_lab_action in ['all', 'init', 'patch', 'major', 'verify', 'start', 'stop', 'status']
           - ansible_connection == 'local'
 
     - name: Run one isolated upgrade step
       ansible.builtin.command:
-        argv: "{{ ['python3', playbook_dir ~ '/../lab/lab.py', item] + (['--trial'] if lab_trial | bool else []) }}"
-      loop: "{{ ['init', 'patch', 'major', 'verify'] if lab_action == 'all' else [lab_action] }}"
+        argv: "{{ ['python3', playbook_dir ~ '/../lab/lab.py', item] + (['--trial'] if mastodon_lab_trial | bool else []) }}"
+      loop: "{{ ['init', 'patch', 'major', 'verify'] if mastodon_lab_action == 'all' else [mastodon_lab_action] }}"
       loop_control:
-        break_when: _step is failed
-      register: _step
+        break_when: mastodon_lab_step is failed
+      register: mastodon_lab_step
       changed_when: item not in ['verify', 'status'] and not ansible_check_mode
 
     - name: Report lab results
       ansible.builtin.debug:
         msg: "{{ item.stdout_lines if item.item == 'status' else item.stdout_lines | last | default('Completed') }}"
-      loop: "{{ _step.results }}"
+      loop: "{{ mastodon_lab_step.results }}"
       loop_control:
         label: "{{ item.item }}"
       when: not ansible_check_mode

@@ -50,7 +50,7 @@
 APT とランタイムのキャッシュを使い、[provision](../lab/native/provision) で依存導入と鍵生成を行った。
 アプリのリリースツリー、DB、メディア、Redis のデータは持ち込んでいない。
 
-- `native_action=all` による 4.7.2 新規構築 → 4.7.10 → 5.0.4 が一度の実行で完了。
+- `mastodon_native_action=all` による 4.7.2 新規構築 → 4.7.10 → 5.0.4 が一度の実行で完了。
   Ansible は ok=106、changed=36、failed=0、rescued=0。全版で未適用移行と再試行待ちは 0 件。
 - 続く verify で ok=17、changed=0、failed=0。投稿 3 件、元画像、配信ファイル 29 件を確認した。
 - ゲストを正常停止して QEMU を起動し直し、OS の boot ID の変化を確認。手動でサービスを起動せず

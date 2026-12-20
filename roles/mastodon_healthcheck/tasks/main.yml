@@ -10,7 +10,7 @@
   ansible.builtin.command:
     argv: [systemctl, is-active, "{{ item }}"]
   loop: "{{ mastodon_healthcheck_services }}"
-  register: _svc_status
+  register: mastodon_healthcheck_svc_status
   changed_when: false
   failed_when: false
   check_mode: false
@@ -22,7 +22,7 @@
     PGCONNECT_TIMEOUT: "5"
   become: true
   become_user: "{{ mastodon_healthcheck_db_user }}"
-  register: _pg_query
+  register: mastodon_healthcheck_pg_query
   changed_when: false
   failed_when: false
   check_mode: false
@@ -31,7 +31,7 @@
 - name: Check PostgreSQL readiness without privilege escalation
   ansible.builtin.command:
     argv: [pg_isready, -t, "5", -U, "{{ mastodon_healthcheck_db_user }}", -d, "{{ mastodon_healthcheck_db_name }}"]
-  register: _pg_ready
+  register: mastodon_healthcheck_pg_ready
   changed_when: false
   failed_when: false
   check_mode: false
@@ -40,7 +40,7 @@
 - name: Check Redis connectivity
   ansible.builtin.command:
     argv: [redis-cli, -h, "{{ mastodon_healthcheck_redis_host }}", -p, "{{ mastodon_healthcheck_redis_port }}", PING]
-  register: _redis_check
+  register: mastodon_healthcheck_redis_check
   changed_when: false
   failed_when: false
   check_mode: false
@@ -53,37 +53,41 @@
     follow_redirects: none
     use_proxy: false
   loop: "{{ [mastodon_healthcheck_http_url] + mastodon_healthcheck_extra_urls }}"
-  register: _http_check
+  register: mastodon_healthcheck_http_check
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Report all results before enforcing strict mode
   vars:
-    _pg_ok: >-
-      {{ (_pg_ready.rc | default(-1) == 0) if mastodon_healthcheck_db_mode == 'ready'
-         else (_pg_query.rc | default(-1) == 0 and _pg_query.stdout | default('') == '1') }}
-    _redis_ok: "{{ _redis_check.rc | default(-1) == 0 and _redis_check.stdout | default('') == 'PONG' }}"
-    _failed_services: "{{ _svc_status.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
-    _failed_urls: "{{ _http_check.results | rejectattr('status', 'in', [200, 204]) | map(attribute='item') | list }}"
+    mastodon_healthcheck_pg_ok: >-
+      {{ (mastodon_healthcheck_pg_ready.rc | default(-1) == 0) if mastodon_healthcheck_db_mode == 'ready'
+         else (mastodon_healthcheck_pg_query.rc | default(-1) == 0 and mastodon_healthcheck_pg_query.stdout | default('') == '1') }}
+    mastodon_healthcheck_redis_ok: >-
+      {{ mastodon_healthcheck_redis_check.rc | default(-1) == 0
+         and mastodon_healthcheck_redis_check.stdout | default('') == 'PONG' }}
+    mastodon_healthcheck_failed_services: "{{ mastodon_healthcheck_svc_status.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+    mastodon_healthcheck_failed_urls: "{{ mastodon_healthcheck_http_check.results | rejectattr('status', 'in', [200, 204]) | map(attribute='item') | list }}"
   block:
     - name: Summarize health check results
       ansible.builtin.debug:
         msg:
-          services_failed: "{{ _failed_services }}"
+          services_failed: "{{ mastodon_healthcheck_failed_services }}"
           postgresql_mode: "{{ mastodon_healthcheck_db_mode }}"
-          postgresql: "{{ 'OK' if _pg_ok else 'FAILED' }}"
-          redis: "{{ 'OK' if _redis_ok else 'FAILED' }}"
-          http_status: "{{ dict(_http_check.results | map(attribute='item') | zip(_http_check.results | map(attribute='status'))) }}"
-          http_failed: "{{ _failed_urls }}"
+          postgresql: "{{ 'OK' if mastodon_healthcheck_pg_ok else 'FAILED' }}"
+          redis: "{{ 'OK' if mastodon_healthcheck_redis_ok else 'FAILED' }}"
+          http_status: >-
+            {{ dict(mastodon_healthcheck_http_check.results | map(attribute='item')
+               | zip(mastodon_healthcheck_http_check.results | map(attribute='status'))) }}
+          http_failed: "{{ mastodon_healthcheck_failed_urls }}"
 
     - name: Fail if any check failed in strict mode
       ansible.builtin.assert:
         that:
-          - _failed_services | length == 0
-          - _pg_ok
-          - _redis_ok
-          - _failed_urls | length == 0
+          - mastodon_healthcheck_failed_services | length == 0
+          - mastodon_healthcheck_pg_ok
+          - mastodon_healthcheck_redis_ok
+          - mastodon_healthcheck_failed_urls | length == 0
       when: mastodon_healthcheck_strict | bool
 
 - name: Wait for the running instance version when explicitly requested
@@ -92,8 +96,8 @@
     follow_redirects: none
     use_proxy: false
     timeout: 5
-  register: _instance_document
-  until: _instance_document.json.version | default('') == mastodon_healthcheck_expected_version
+  register: mastodon_healthcheck_instance_document
+  until: mastodon_healthcheck_instance_document.json.version | default('') == mastodon_healthcheck_expected_version
   retries: 42
   delay: 5
   check_mode: false

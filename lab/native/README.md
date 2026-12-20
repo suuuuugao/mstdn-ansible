@@ -40,12 +40,12 @@ ssh -F "$D/ssh.conf" lab 'curl -fsS http://127.0.0.1:8080/health'
 1. 上記と同じ CPU、メモリ、スワップ設定の amd64 KVM ゲストを用意する。ホスト名は mastodon-jammy、ディスクは今回 65 GiB。sudo 可能な SSH ユーザーと、ホームが /home/mastodon の mastodon ユーザーを作る。ホスト鍵を固定し、専用インベントリの native_mastodon_lab グループには ansible_host=127.0.0.1 ansible_port=22472 の SSH 接続先を 1 台だけ登録する。
 2. ホストで `bash lab/native/download "$D/inputs"` を実行する。ハッシュ確認済みの中身をゲストの /inputs、lab/native ディレクトリをゲストの /tmp/native に転送する。ゲストで `sudo bash /tmp/native/prepare-guest` を実行する。このスクリプトでは依存ソフトもゲスト内でコンパイルする。
 3. ホストの非公開ディレクトリで使う設定を `python3 -B lab/native/seed_env.py "$D/guest.env"` で新規生成する（cryptography が必要）。ゲストの /home/mastodon/shared/env に所有者 mastodon、モード 0600 で配置する。本番の設定やデータは持ち込まない。
-4. ansible-core 2.20.5 で次を実行する。各段階の成功を確認してから次に進む。空の環境からまとめて実行する場合は native_action=all を使える。
+4. ansible-core 2.20.5 で次を実行する。各段階の成功を確認してから次に進む。空の環境からまとめて実行する場合は mastodon_native_action=all を使える。
 
 ```bash
-ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e native_action=install
-ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e native_action=upgrade -e native_version=4.7.10
-ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e native_action=upgrade -e native_version=5.0.4
+ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=install
+ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=upgrade -e mastodon_native_version=4.7.10
+ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=upgrade -e mastodon_native_version=5.0.4
 ```
 
 バックアップやビルドで失敗した場合は旧サービスの再起動を試みる。DB 移行開始後は自動で戻さない。復元検査はゲストで `sudo bash /tmp/native/restore-check 4.7.10 "$snapshot"` のように実行する。snapshot は /var/backups/mastodon 直下の対象ディレクトリ名。検査用 DB は終了時に削除する。
@@ -62,7 +62,7 @@ lab/native/create-vm "$HOME/.local/share/mstdn-rehearsal" "$HOME/images/jammy-se
 ```
 
 [create-vm](create-vm) は鍵生成、cloud-init、仮想ディスク作成、VM 起動、[provision](provision)、
-native_action=all、verify を順に実行する。停止は作成先のディレクトリで
+mastodon_native_action=all、verify を順に実行する。停止は作成先のディレクトリで
 `ssh -F ssh.conf lab 'sudo poweroff'`、停止完了後の再開は `./boot` を使う。
 VM を作成済みの場合は専用の ssh.conf と hosts.ini を配置したディレクトリを
 `lab/native/provision` に渡して依存導入から実行できる。初期化済みのゲストには再実行しない。

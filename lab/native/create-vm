@@ -84,5 +84,5 @@ if [[ -n ${3:-} ]]; then
 fi
 cd "$root"
 lab/native/provision "$dir"
-ansible-playbook -i "$dir/hosts.ini" playbooks/native_lab.yml -e native_action=all
+ansible-playbook -i "$dir/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=all
 ansible-playbook -i "$dir/hosts.ini" playbooks/native_lab.yml

@@ -30,21 +30,21 @@
 
     - name: Prepare services only on explicit installation or upgrade
       ansible.builtin.include_tasks: ../lab/native/infrastructure.yml
-      when: native_action in ['install', 'upgrade', 'all'] and not ansible_check_mode
+      when: mastodon_native_action in ['install', 'upgrade', 'all'] and not ansible_check_mode
 
     - name: Read the active lab release
       ansible.builtin.stat:
         path: /home/mastodon/live
-      register: current
-      when: native_action == 'verify'
+      register: mastodon_native_current
+      when: mastodon_native_action == 'verify'
 
     - name: Exercise the selected release
       ansible.builtin.include_tasks: ../lab/native/release.yml
-      loop: "{{ ['4.7.2', '4.7.10', '5.0.4'] if native_action == 'all' else [native_version] }}"
+      loop: "{{ ['4.7.2', '4.7.10', '5.0.4'] if mastodon_native_action == 'all' else [mastodon_native_version] }}"
       loop_control:
-        loop_var: release
+        loop_var: mastodon_native_release
       when: not ansible_check_mode
   vars:
-    native_action: verify
-    native_version: "{{ current.stat.lnk_source | basename if native_action == 'verify' else '4.7.2' }}"
-    lab_services: [mastodon-web, mastodon-sidekiq01, mastodon-streaming@4000]
+    mastodon_native_action: verify
+    mastodon_native_version: "{{ mastodon_native_current.stat.lnk_source | basename if mastodon_native_action == 'verify' else '4.7.2' }}"
+    mastodon_lab_services: [mastodon-web, mastodon-sidekiq01, mastodon-streaming@4000]

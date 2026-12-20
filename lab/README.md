@@ -33,16 +33,16 @@ Linux、Docker Compose、Python 3 と cryptography、ansible-core 2.18 以降を
 既に起動している環境で、投稿を追加せずに再検査する場合は次を使います。
 
 ```bash
-ansible-playbook -i localhost, playbooks/lab.yml -e lab_action=verify
+ansible-playbook -i localhost, playbooks/lab.yml -e mastodon_lab_action=verify
 ```
 
 新しい環境に一括構築する場合は次を使います。既存の鍵やボリュームがあれば初期化を拒否します。
 
 ```bash
-ansible-playbook -i localhost, playbooks/lab.yml -e lab_action=all
+ansible-playbook -i localhost, playbooks/lab.yml -e mastodon_lab_action=all
 ```
 
-| lab_action | 動作 |
+| mastodon_lab_action | 動作 |
 |---|---|
 | init | 4.7.2 を新規構築し、テストユーザーと画像付き投稿を作成 |
 | patch | 4.7.2 の DB を退避し、4.7.10 に更新して検査 |
@@ -53,7 +53,7 @@ ansible-playbook -i localhost, playbooks/lab.yml -e lab_action=all
 | stop | コンテナを停止し、名前付きボリュームは維持 |
 | start | 最後に検査を通過した版で起動し、再検査 |
 
-既定のプロジェクト名は mstdn-upgrade-lab です。別環境は全操作に `-e lab_trial=true` を付けます。
+既定のプロジェクト名は mstdn-upgrade-lab です。別環境は全操作に `-e mastodon_lab_trial=true` を付けます。
 こちらはプロジェクト名に -trial が付きます。外部公開用の URL はありません。
 
 ## 保存先と制約

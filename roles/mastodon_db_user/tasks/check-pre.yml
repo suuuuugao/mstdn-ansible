@@ -4,11 +4,10 @@
     name:
       - postgresql-15
   check_mode: true
-  register: __result
 
 - name: Check PostgreSQL user exists
   ansible.builtin.user:
     name: postgres
   check_mode: true
-  failed_when: __result.changed
-  register: __result
+  failed_when: mastodon_db_user_account.changed
+  register: mastodon_db_user_account

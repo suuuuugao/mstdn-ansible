@@ -80,7 +80,7 @@ class Playbooks(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
             file.chmod(0o700)
-        self.assertIn('"_missing_runtime": []', self.run_play("plan"))
+        self.assertIn('"mastodon_plan_missing_runtime": []', self.run_play("plan"))
         self.variables["mastodon_app_low_memory_assets"] = True
         self.assertIn("Require the reviewed release", self.run_play("update", False))
         self.variables["mastodon_app_version"] = "v5.0.0"

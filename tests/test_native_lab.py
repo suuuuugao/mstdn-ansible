@@ -28,7 +28,7 @@ class NativeLab(unittest.TestCase):
                     )
                     result = subprocess.run(
                         ["ansible-playbook", "-i", inventory, "playbooks/native_lab.yml",
-                         "--check", "-e", "native_action=all"],
+                         "--check", "-e", "mastodon_native_action=all"],
                         cwd=ROOT, capture_output=True, text=True, timeout=30,
                     )
                     self.assertNotEqual(result.returncode, 0)

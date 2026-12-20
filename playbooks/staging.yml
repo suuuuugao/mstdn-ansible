@@ -4,17 +4,17 @@
   gather_facts: false
   any_errors_fatal: true
   vars:
-    _target: "{{ _catalog.mastodon_releases[mastodon_app_version] }}"
-    _ruby_root: "{{ mastodon_app_rbenv_root | default('/home/mastodon/.rbenv') }}"
-    _node_root: "{{ mastodon_app_nodenv_root | default('/home/mastodon/.nodenv') }}"
-    _ruby_bin: "{{ _ruby_root }}/versions/{{ _target.ruby }}/bin"
-    _node_bin: "{{ _node_root }}/versions/{{ mastodon_node_version }}/bin"
-    _deploy_user: "{{ mastodon_app_user_name | default('mastodon') }}"
-    _runtime:
-      PATH: "{{ _ruby_bin }}:{{ _node_bin }}:/usr/local/bin:/usr/bin:/bin"
+    mastodon_staging_target: "{{ mastodon_plan_catalog.mastodon_releases[mastodon_app_version] }}"
+    mastodon_staging_ruby_root: "{{ mastodon_app_rbenv_root | default('/home/mastodon/.rbenv') }}"
+    mastodon_staging_node_root: "{{ mastodon_app_nodenv_root | default('/home/mastodon/.nodenv') }}"
+    mastodon_staging_ruby_bin: "{{ mastodon_staging_ruby_root }}/versions/{{ mastodon_staging_target.ruby }}/bin"
+    mastodon_staging_node_bin: "{{ mastodon_staging_node_root }}/versions/{{ mastodon_node_version }}/bin"
+    mastodon_staging_deploy_user: "{{ mastodon_app_user_name | default('mastodon') }}"
+    mastodon_staging_runtime:
+      PATH: "{{ mastodon_staging_ruby_bin }}:{{ mastodon_staging_node_bin }}:/usr/local/bin:/usr/bin:/bin"
       RAILS_ENV: production
-      RBENV_ROOT: "{{ _ruby_root }}"
-      NODENV_ROOT: "{{ _node_root }}"
+      RBENV_ROOT: "{{ mastodon_staging_ruby_root }}"
+      NODENV_ROOT: "{{ mastodon_staging_node_root }}"
       COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
   tasks:
     - name: Require an explicit staging inventory and reviewed release
@@ -34,14 +34,14 @@
     - name: Reject a runtime or migration plan below the release requirements
       ansible.builtin.assert:
         that:
-          - mastodon_node_version is version(_target.minimum.node, '>=')
-          - "'two_phase' not in _release_steps or mastodon_staging_migration == 'two_phase'"
-          - "'db' not in _release_steps or mastodon_staging_migration != 'none'"
-          - _installed_tag != mastodon_app_version
+          - mastodon_node_version is version(mastodon_staging_target.minimum.node, '>=')
+          - "'two_phase' not in mastodon_plan_release_steps or mastodon_staging_migration == 'two_phase'"
+          - "'db' not in mastodon_plan_release_steps or mastodon_staging_migration != 'none'"
+          - mastodon_plan_installed_tag != mastodon_app_version
 
     - name: Prepare runtimes and build the selected local tag
       become: true
-      become_user: "{{ _deploy_user }}"
+      become_user: "{{ mastodon_staging_deploy_user }}"
       module_defaults:
         ansible.builtin.command:
           chdir: "{{ mastodon_app_path }}"
@@ -49,15 +49,15 @@
         - name: Require a clean checkout
           ansible.builtin.command:
             argv: [git, status, --porcelain]
-          register: _dirty
-          failed_when: _dirty.rc != 0 or _dirty.stdout | length > 0
+          register: mastodon_staging_dirty
+          failed_when: mastodon_staging_dirty.rc != 0 or mastodon_staging_dirty.stdout | length > 0
           changed_when: false
           check_mode: false
 
         - name: Verify that the target tag is already present
           ansible.builtin.command:
             argv: [git, rev-parse, --verify, "refs/tags/{{ mastodon_app_version }}^{commit}"]
-          register: _commit
+          register: mastodon_staging_commit
           changed_when: false
           check_mode: false
 
@@ -66,32 +66,38 @@
             argv: ["{{ item.root }}/bin/{{ item.tool }}", install, -s, "{{ item.version }}"]
             creates: "{{ item.binary }}"
           environment:
-            NODENV_ROOT: "{{ _node_root }}"
-            RBENV_ROOT: "{{ _ruby_root }}"
+            NODENV_ROOT: "{{ mastodon_staging_node_root }}"
+            RBENV_ROOT: "{{ mastodon_staging_ruby_root }}"
           loop:
-            - { root: "{{ _ruby_root }}", tool: rbenv, version: "{{ _target.ruby }}", binary: "{{ _ruby_bin }}/ruby" }
-            - { root: "{{ _node_root }}", tool: nodenv, version: "{{ mastodon_node_version }}", binary: "{{ _node_bin }}/node" }
+            - root: "{{ mastodon_staging_ruby_root }}"
+              tool: rbenv
+              version: "{{ mastodon_staging_target.ruby }}"
+              binary: "{{ mastodon_staging_ruby_bin }}/ruby"
+            - root: "{{ mastodon_staging_node_root }}"
+              tool: nodenv
+              version: "{{ mastodon_node_version }}"
+              binary: "{{ mastodon_staging_node_bin }}/node"
 
         - name: Install dependencies and run pre-restart tasks
-          environment: "{{ _runtime }}"
+          environment: "{{ mastodon_staging_runtime }}"
           when: not ansible_check_mode
           block:
             - name: Verify the toolchain before changing the checkout
               ansible.builtin.command:
                 argv: ["{{ item }}", --version]
               loop:
-                - "{{ _ruby_bin }}/bundle"
-                - "{{ _node_bin }}/corepack"
+                - "{{ mastodon_staging_ruby_bin }}/bundle"
+                - "{{ mastodon_staging_node_bin }}/corepack"
               changed_when: false
 
             - name: Check out the resolved commit
               ansible.builtin.command:
-                argv: [git, checkout, --detach, "{{ _commit.stdout }}"]
+                argv: [git, checkout, --detach, "{{ mastodon_staging_commit.stdout }}"]
               changed_when: true
 
             - name: Install Ruby dependencies with the release lockfile
               ansible.builtin.command:
-                argv: ["{{ _ruby_bin }}/bundle", install]
+                argv: ["{{ mastodon_staging_ruby_bin }}/bundle", install]
               environment:
                 BUNDLE_FROZEN: 'true'
                 BUNDLE_WITHOUT: development:test
@@ -99,18 +105,18 @@
 
             - name: Install the release's exact Yarn dependencies
               ansible.builtin.command:
-                argv: ["{{ _node_bin }}/corepack", "yarn@{{ _target.yarn }}", install, --immutable]
+                argv: ["{{ mastodon_staging_node_bin }}/corepack", "yarn@{{ mastodon_staging_target.yarn }}", install, --immutable]
               changed_when: true
 
             - name: Compile assets including changes from skipped patches
               ansible.builtin.command:
-                argv: ["{{ _ruby_bin }}/bundle", exec, rails, assets:precompile]
-              when: "'assets' in _release_steps or mastodon_staging_compile_assets | default(false) | bool"
+                argv: ["{{ mastodon_staging_ruby_bin }}/bundle", exec, rails, assets:precompile]
+              when: "'assets' in mastodon_plan_release_steps or mastodon_staging_compile_assets | default(false) | bool"
               changed_when: true
 
             - name: Apply migrations before restart
               ansible.builtin.command:
-                argv: ["{{ _ruby_bin }}/bundle", exec, rails, "db:migrate"]
+                argv: ["{{ mastodon_staging_ruby_bin }}/bundle", exec, rails, "db:migrate"]
               environment: "{{ {'SKIP_POST_DEPLOYMENT_MIGRATIONS': 'true'} if mastodon_staging_migration == 'two_phase' else {} }}"
               when: mastodon_staging_migration != 'none'
               changed_when: true
@@ -130,19 +136,19 @@
         follow_redirects: none
         use_proxy: false
         timeout: 5
-      register: _startup
-      until: _startup.status | default(-1) in [200, 204]
+      register: mastodon_staging_startup
+      until: mastodon_staging_startup.status | default(-1) in [200, 204]
       retries: 20
       delay: 3
       when: not ansible_check_mode
 
     - name: Run post-deployment migrations after successful restart
       ansible.builtin.command:
-        argv: ["{{ _ruby_bin }}/bundle", exec, rails, "db:migrate"]
+        argv: ["{{ mastodon_staging_ruby_bin }}/bundle", exec, rails, "db:migrate"]
         chdir: "{{ mastodon_app_path }}"
-      environment: "{{ _runtime }}"
+      environment: "{{ mastodon_staging_runtime }}"
       become: true
-      become_user: "{{ _deploy_user }}"
+      become_user: "{{ mastodon_staging_deploy_user }}"
       when: not ansible_check_mode and mastodon_staging_migration == 'two_phase'
       changed_when: true
 

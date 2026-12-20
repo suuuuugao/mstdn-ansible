@@ -2,39 +2,39 @@
 - name: Validate release and action
   ansible.builtin.assert:
     that:
-      - native_action in ['all', 'install', 'upgrade', 'verify']
-      - release in ['4.7.2', '4.7.10', '5.0.4']
-      - native_action != 'install' or release == '4.7.2'
-      - native_action != 'upgrade' or release != '4.7.2'
+      - mastodon_native_action in ['all', 'install', 'upgrade', 'verify']
+      - mastodon_native_release in ['4.7.2', '4.7.10', '5.0.4']
+      - mastodon_native_action != 'install' or mastodon_native_release == '4.7.2'
+      - mastodon_native_action != 'upgrade' or mastodon_native_release != '4.7.2'
 
 - name: Build the requested source release
-  when: native_action in ['all', 'install', 'upgrade']
+  when: mastodon_native_action in ['all', 'install', 'upgrade']
   block:
     - name: Check if a previous release is present
       ansible.builtin.stat:
         path: /home/mastodon/live
-      register: live
+      register: mastodon_native_live
 
     - name: Require the previous version or an empty installation
       ansible.builtin.assert:
         that:
           - >-
-            (release == '4.7.2' and not live.stat.exists) or
-            (release != '4.7.2' and live.stat.lnk_source | default('') ==
-            '/home/mastodon/releases/' ~ ('4.7.2' if release == '4.7.10' else '4.7.10'))
+            (mastodon_native_release == '4.7.2' and not mastodon_native_live.stat.exists) or
+            (mastodon_native_release != '4.7.2' and mastodon_native_live.stat.lnk_source | default('') ==
+            '/home/mastodon/releases/' ~ ('4.7.2' if mastodon_native_release == '4.7.10' else '4.7.10'))
 
     - name: Check the old deployment before taking it offline
       ansible.builtin.command:
         argv: [runuser, -u, mastodon, --, python3, /usr/local/share/mastodon-check.py,
-               "{{ '4.7.2' if release == '4.7.10' else '4.7.10' }}"]
+               "{{ '4.7.2' if mastodon_native_release == '4.7.10' else '4.7.10' }}"]
         chdir: /tmp
       changed_when: false
-      when: release != '4.7.2'
+      when: mastodon_native_release != '4.7.2'
 
     - name: Unpack a fresh source tree
       ansible.builtin.command:
-        argv: [runuser, -u, mastodon, --, lab-build, "{{ release }}", unpack]
-        creates: "/home/mastodon/releases/{{ release }}"
+        argv: [runuser, -u, mastodon, --, lab-build, "{{ mastodon_native_release }}", unpack]
+        creates: "/home/mastodon/releases/{{ mastodon_native_release }}"
         chdir: /tmp
 
     - name: Prepare a separate tree before changing the database
@@ -43,25 +43,25 @@
           ansible.builtin.systemd_service:
             name: "{{ item }}"
             state: stopped
-          loop: "{{ lab_services }}"
-          when: release != '4.7.2'
+          loop: "{{ mastodon_lab_services }}"
+          when: mastodon_native_release != '4.7.2'
 
         - name: Back up the stopped deployment
           ansible.builtin.include_role:
             name: mastodon_backup
           vars:
             mastodon_backup_db_name: mastodon_lab
-            mastodon_backup_timestamp: "{{ ansible_facts.date_time.iso8601_basic_short }}-before-{{ release }}"
-          when: release != '4.7.2'
+            mastodon_backup_timestamp: "{{ ansible_facts.date_time.iso8601_basic_short }}-before-{{ mastodon_native_release }}"
+          when: mastodon_native_release != '4.7.2'
 
         - name: Build dependencies and assets in sequence
           ansible.builtin.command:
-            argv: [runuser, -u, mastodon, --, /usr/bin/time, -v, lab-build, "{{ release }}", "{{ item }}"]
+            argv: [runuser, -u, mastodon, --, /usr/bin/time, -v, lab-build, "{{ mastodon_native_release }}", "{{ item }}"]
             chdir: /tmp
-          loop: "{{ ['bundle', 'yarn'] if release == '5.0.4' else ['bundle', 'yarn', 'assets'] }}"
+          loop: "{{ ['bundle', 'yarn'] if mastodon_native_release == '5.0.4' else ['bundle', 'yarn', 'assets'] }}"
           loop_control:
-            break_when: build_step is failed
-          register: build_step
+            break_when: mastodon_native_build_step is failed
+          register: mastodon_native_build_step
           changed_when: true
 
         - name: Use the application role for the low-memory 5.0.4 build
@@ -75,49 +75,50 @@
                 BUNDLE_WITHOUT: development:test
           vars:
             mastodon_app_version: v5.0.4
-            mastodon_app_build_services: "{{ lab_services }}"
+            mastodon_app_build_services: "{{ mastodon_lab_services }}"
             mastodon_app_path: /home/mastodon/releases/5.0.4
             mastodon_app_rbenv_root: /home/mastodon/.rbenv
             mastodon_app_node_bin_dir: /opt/node/bin
-          when: release == '5.0.4'
+          when: mastodon_native_release == '5.0.4'
 
       rescue:
         - name: Bring the previous release back up after a backup or build failure
           ansible.builtin.systemd_service:
             name: "{{ item }}"
             state: started
-          loop: "{{ lab_services }}"
-          when: release != '4.7.2'
+          loop: "{{ mastodon_lab_services }}"
+          when: mastodon_native_release != '4.7.2'
 
         - name: Stop the upgrade before any migrations
           ansible.builtin.fail:
-            msg: "Preparation of {{ release }} failed at {{ ansible_failed_task.name }}."
+            msg: "Preparation of {{ mastodon_native_release }} failed at {{ ansible_failed_task.name }}."
 
     - name: Report build memory and elapsed time
       ansible.builtin.debug:
         msg: "{{ item.stderr_lines | select('search', 'Maximum resident|Elapsed') | list }}"
-      loop: "{{ build_step.results }}"
+      loop: "{{ mastodon_native_build_step.results }}"
       loop_control:
         label: "{{ item.item }}"
 
     - name: Initialize the new lab schema
       ansible.builtin.command:
-        argv: [runuser, -u, mastodon, --, lab-run, "{{ release }}", bundle, exec, rails, 'db:schema:load', 'db:seed']
+        argv: [runuser, -u, mastodon, --, lab-run, "{{ mastodon_native_release }}", bundle, exec, rails, 'db:schema:load', 'db:seed']
         chdir: /tmp
       changed_when: true
-      when: release == '4.7.2'
+      when: mastodon_native_release == '4.7.2'
 
     - name: Run pre-deployment migrations for Mastodon 5
       ansible.builtin.command:
-        argv: [runuser, -u, mastodon, --, env, SKIP_POST_DEPLOYMENT_MIGRATIONS=true, lab-run, "{{ release }}", bundle, exec, rails, 'db:migrate']
+        argv: [runuser, -u, mastodon, --, env, SKIP_POST_DEPLOYMENT_MIGRATIONS=true,
+               lab-run, "{{ mastodon_native_release }}", bundle, exec, rails, 'db:migrate']
         chdir: /tmp
-      register: pre
+      register: mastodon_native_pre
       changed_when: true
-      when: release == '5.0.4'
+      when: mastodon_native_release == '5.0.4'
 
     - name: Activate the new tree
       ansible.builtin.file:
-        src: "/home/mastodon/releases/{{ release }}"
+        src: "/home/mastodon/releases/{{ mastodon_native_release }}"
         dest: /home/mastodon/live
         state: link
         owner: mastodon
@@ -129,53 +130,53 @@
         name: "{{ item }}"
         enabled: true
         state: started
-      loop: "{{ lab_services }}"
+      loop: "{{ mastodon_lab_services }}"
 
     - name: Wait for both nginx upstreams
       ansible.builtin.uri:
         url: "http://127.0.0.1:8080{{ item }}"
         use_proxy: false
         timeout: 5
-      register: ready
-      until: ready.status | default(-1) == 200
+      register: mastodon_native_ready
+      until: mastodon_native_ready.status | default(-1) == 200
       retries: 40
       delay: 2
       loop: [/health, /api/v1/streaming/health]
 
     - name: Finish post-deployment migrations for Mastodon 5
       ansible.builtin.command:
-        argv: [runuser, -u, mastodon, --, lab-run, "{{ release }}", bundle, exec, rails, 'db:migrate']
+        argv: [runuser, -u, mastodon, --, lab-run, "{{ mastodon_native_release }}", bundle, exec, rails, 'db:migrate']
         chdir: /tmp
       changed_when: true
-      register: post
-      when: release == '5.0.4'
+      register: mastodon_native_post
+      when: mastodon_native_release == '5.0.4'
 
     - name: Report migrations performed
       ansible.builtin.debug:
-        msg: "{{ (pre.stdout_lines + post.stdout_lines) | select('search', ' migrated ') | list }}"
-      when: release == '5.0.4'
+        msg: "{{ (mastodon_native_pre.stdout_lines + mastodon_native_post.stdout_lines) | select('search', ' migrated ') | list }}"
+      when: mastodon_native_release == '5.0.4'
 
 - name: Verify the real services and wait for the instance cache
   ansible.builtin.include_role:
     name: mastodon_healthcheck
   vars:
-    mastodon_healthcheck_services: "{{ lab_services + ['lab-redis', 'nginx', 'postgresql@14-main'] }}"
+    mastodon_healthcheck_services: "{{ mastodon_lab_services + ['lab-redis', 'nginx', 'postgresql@14-main'] }}"
     mastodon_healthcheck_db_mode: ready
     mastodon_healthcheck_db_name: mastodon_lab
     mastodon_healthcheck_strict: true
     mastodon_healthcheck_http_url: http://127.0.0.1:8080/health
     mastodon_healthcheck_extra_urls: [http://127.0.0.1:8080/api/v1/streaming/health]
     mastodon_healthcheck_instance_url: http://127.0.0.1:8080/api/v2/instance
-    mastodon_healthcheck_expected_version: "{{ release }}"
+    mastodon_healthcheck_expected_version: "{{ mastodon_native_release }}"
 
 - name: Check data and create a post only on a new installation or upgrade
   ansible.builtin.command:
-    argv: [runuser, -u, mastodon, --, env, "LAB_SEED={{ 'no' if native_action == 'verify' else 'yes' }}",
-           python3, /usr/local/share/mastodon-check.py, "{{ release }}"]
+    argv: [runuser, -u, mastodon, --, env, "LAB_SEED={{ 'no' if mastodon_native_action == 'verify' else 'yes' }}",
+           python3, /usr/local/share/mastodon-check.py, "{{ mastodon_native_release }}"]
     chdir: /tmp
-  register: verified
-  changed_when: native_action != 'verify'
+  register: mastodon_native_verified
+  changed_when: mastodon_native_action != 'verify'
 
 - name: Report the current state
   ansible.builtin.debug:
-    msg: "{{ verified.stdout | from_json }}"
+    msg: "{{ mastodon_native_verified.stdout | from_json }}"
