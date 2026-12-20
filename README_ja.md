@@ -1,33 +1,173 @@
-# Ansible Playbook for Mastodon
+# Mastodon を Ansible で構築・運用する
 
 [![Ansible CI](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml)
+[English](README.md) · [変更履歴](CHANGELOG.md) · [AGPL-3.0](LICENSE)
 
-多言語：  
-[English](README.md)
+Ubuntu 上で [Mastodon](https://joinmastodon.org/) をソースから構築し、systemd で Web・Sidekiq・Streaming を運用するための Playbook 集です。稼働確認、更新計画、バックアップ、DB 移行を含むアップグレード、復元を目的別に実行できます。
 
-## 概要
+初めて使う場合は[操作端末と接続先を準備](#準備)します。既存のサーバーでは[稼働確認](#稼働確認)から、新しいサーバーでは[初回構築](#初回構築)から始めてください。
 
-このAnsibleプレイブックは分散型SNS「[マストドン](https://joinmastodon.org/)」を構築・運用するためのものです。
+| 目的 | Playbook | 対象ホストへの操作 |
+|---|---|---|
+| [稼働状態を確認する](#稼働確認) | [check.yml](playbooks/check.yml) | systemd、PostgreSQL、Redis、HTTP を検査 |
+| [更新内容を調べる](#更新計画) | [plan.yml](playbooks/plan.yml) | ソースの版、途中のリリース、必要なランタイムを確認 |
+| [バックアップを取る](#バックアップと復元の事前確認) | [backup.yml](playbooks/backup.yml) | 対象ホストに新しい世代を保存 |
+| [既存の Mastodon を更新する](#更新の実行) | [update.yml](playbooks/update.yml) | ソース切り替え、依存更新、DB 移行、再起動、稼働確認 |
+| [バックアップを検査・復元する](#バックアップと復元の事前確認) | [restore.yml](playbooks/restore.yml) | `--check` で検査。復元実行時は DB とファイルを上書き |
+| [新しいサーバーを用意する](#初回構築) | [install.yml](playbooks/install.yml) | OS、PostgreSQL、アプリ、systemd を構成 |
 
-マストドン公式は[Ansibleで自動化するためのリポジトリを公開](https://github.com/mastodon/mastodon-ansible)していますが、ここ数年ほとんどアップデートされていません。
+## 準備
 
-また、とても特殊な書き方をしておりAnsibleベストプラクティスに基づいていないために保守性や拡張性がありません。
-
-このプロジェクトの目標は、マストドンサーバを運用するための新しいプレイブックを公開することにあります。
-
-## 使い方
-
-実行前に[変数の移行とテスト手順](docs/operations.md)と [Vault の設定](docs/vault-usage.md)を確認してください。
+操作端末に Git、Python 3.12 と venv を用意します。以下は CI と同じバージョンの Ansible を使う例です。コマンドはリポジトリ直下で実行します。
 
 ```bash
+git clone https://github.com/suuuuugao/mstdn-ansible.git
+cd mstdn-ansible
+python3 -m venv "$HOME/.venvs/mstdn-ansible"
+source "$HOME/.venvs/mstdn-ansible/bin/activate"
+python3 -m pip install -r requirements-ci.txt
 ansible-galaxy collection install -r requirements.yml
-ansible-playbook -i inventory.yml mastodon_setup.yml --ask-vault-pass
 ```
 
-> **注意**: `mastodon-setup.yml`（旧モノリシック Playbook）は参照目的で `legacy/` へ退避済みです。
+対象は Python 3 と systemd が動作する Ubuntu 22.04 / 24.04 です。SSH で接続できるユーザーを用意してください。構築・更新・バックアップ・復元では sudo を使います。パスワードが必要な場合は `--ask-become-pass` を付けます。
 
-## 運用
+### インベントリを作る
 
-[更新の事前確認](docs/upgrade.md) ・ [版ごとの更新メモ](docs/releases.md) ・ [稼働確認](roles/mastodon_healthcheck/README.md) ・ [変更履歴](CHANGELOG.md)
+サーバーごとの設定はリポジトリの外に置きます。以降の例は同じシェルで実行してください。
 
-[Docker 版のアップグレード検証環境](lab/README.md) ・ [Ubuntu 22.04 非 Docker 版の検証環境](lab/native/README.md)
+```bash
+site="$HOME/.config/mstdn-ansible/staging"
+inventory="$site/hosts.yml"
+mkdir -p -m 700 "$site"
+```
+
+次の内容を `$inventory` に保存します。`staging` は Ansible で指定するホスト名です。接続先、ユーザー、サービス名、ポートを実機に合わせてください。
+
+```yaml
+all:
+  hosts:
+    staging:
+      ansible_host: staging.example.org
+      ansible_user: deploy
+      mastodon_app_path: /home/mastodon/live
+      mastodon_app_services: [mastodon-web, mastodon-sidekiq, mastodon-streaming]
+      mastodon_healthcheck_services: "{{ mastodon_app_services }}"
+      mastodon_healthcheck_db_mode: ready
+      mastodon_healthcheck_strict: true
+      mastodon_healthcheck_http_url: http://127.0.0.1:3000/health
+      mastodon_healthcheck_extra_urls:
+        - http://127.0.0.1:4000/api/v1/streaming/health
+```
+
+```bash
+ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --list-hosts
+```
+
+対象が `staging` 1 台だけであることを確認します。新しいホストは[初回構築](#初回構築)へ進んでください。
+
+## 稼働確認
+
+```bash
+ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
+```
+
+チェックモードでも対象ホストで検査が実行されます。対象ホストに `pg_isready` と `redis-cli` を用意してください。上の例では PostgreSQL の接続受付と Redis の PING 応答を確認します。異常があれば結果を表示して失敗します。DB に接続して `SELECT 1` を実行する場合や、稼働中の版を API で照合する場合は[稼働確認の設定](roles/mastodon_healthcheck/README.md)を参照してください。
+
+## 更新計画
+
+以下は `v5.0.4` を調べる例です。[リリース別の要件と公式ノート](docs/releases.md)で移行先を選びます。
+
+```bash
+target=v5.0.4
+ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
+  -e "mastodon_app_version=$target"
+ansible-playbook -i "$inventory" playbooks/update.yml --limit staging --check \
+  -e "mastodon_app_version=$target"
+```
+
+`plan.yml` はチェックアウト中のソースから版を読み取ります。途中のリリースに必要な作業と `mastodon_plan_missing_runtime` を確認し、必要な Ruby・Node.js・Bundler・Yarn を先に準備します。既定の anyenv 配下にない場合は `mastodon_app_rbenv_root` と `mastodon_app_yarn_bin` を指定します。
+
+## バックアップと復元の事前確認
+
+[バックアップの前提条件](roles/mastodon_backup/README.md)を確認します。DB とファイルの時点を揃える場合は、先に書き込みを止めてください。
+
+- `.env.production` は通常ファイル、`public/system` はディレクトリである必要があります。
+- 復元先には既存の実ディレクトリを指定します。`live` がシンボリックリンクの場合は、対象ホストで `readlink -e /home/mastodon/live` を実行し、復元先を確認のうえ `mastodon_restore_app_path` に実パスを指定してください。
+
+```bash
+snapshot=$(date -u +%Y%m%dT%H%M%S)
+ansible-playbook -i "$inventory" playbooks/backup.yml --limit staging \
+  -e "mastodon_backup_timestamp=$snapshot"
+ansible-playbook -i "$inventory" playbooks/restore.yml --limit staging --check \
+  -e "mastodon_restore_backup_timestamp=$snapshot"
+```
+
+保存先は対象ホストの `/var/backups/mastodon/<世代名>/` です。既定では PostgreSQL、`.env.production`、`public/system`、nginx の `sites-available`、`mastodon-*.service` を保存します。秘密情報を含むため、暗号化して別の場所にも保管してください。
+
+- DB 名、アプリのパス、サービス名を変更した場合は、[バックアップ](roles/mastodon_backup/defaults/main.yml)と[復元](roles/mastodon_restore/defaults/main.yml)の両方の設定を合わせます。
+- Redis、外部ストレージ、systemd の drop-in、任意の nginx テンプレートが生成する `conf.d` は既定の保存範囲外です。
+- 上の `restore.yml --check` はチェックサム、アーカイブ、復元先を検査します。実際の復元には `--check` を外して `mastodon_restore_confirm=true` を明示します。**DB とファイルの両方を上書きするため、先に[隔離環境での復元手順](roles/mastodon_restore/README.md)を確認してください。**
+
+## 更新の実行
+
+[更新計画](#更新計画)で指定した `$target` へ 1 台ずつ更新します。バックアップと復旧手順を確認し、再起動できる時間帯に実行してください。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/update.yml --limit staging \
+  -e "mastodon_app_version=$target"
+ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
+```
+
+既存の `.env.production`、nginx、systemd の設定を保持します。二段階移行が必要な版では、再起動後に HTTP と各サービスの稼働を確認してから事後移行を実行します。失敗時の自動ロールバックはありません。再試行の前に[中断時の手順と低メモリビルドの条件](docs/upgrade.md)を確認してください。
+
+## 初回構築
+
+**既存のサーバーにこの手順を適用しないでください。** OS のパッケージを更新し、既定で UID 2000 のアプリ用ユーザー、PostgreSQL 15、DB ユーザーを作成します。UID の空き、Redis、対象版に必要なメディア処理ツール、メール配送、DNS、TLS を事前に確認してください。
+
+### 設定と鍵を用意する
+
+[共通設定の例](group_vars/all/main.yml)をコピーし、`$site/install.yml` のドメイン、Mastodon・Ruby・Node.js の版、パス、DB、Redis、SMTP を環境に合わせます。`ansible-vault create` で開くエディターには `vault_postgresql_password` と利用する機能の秘密情報を YAML で記入します。[Vault 変数一覧](docs/vault-usage.md)も参照してください。
+
+```bash
+cp -n group_vars/all/main.yml "$site/install.yml"
+ansible-vault create "$site/secrets.yml"
+```
+
+### サービスを起動する前に DB とアセットを準備する
+
+次の例では、サービスの配布と再起動を後に回します。`-e` で渡す設定がインベントリより優先されるため、ユーザー名やパスが一致していることを確認してください。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
+  --skip-tags mastodon_services -e '{"mastodon_app_services":[]}'
+```
+
+対象ホストで[生成された環境ファイルと鍵](roles/mastodon_app_config/README.md)を安全に退避します。新規の空の DB に限り、アプリ用ユーザーでソースのディレクトリから DB の初期化とアセット生成を行います。以下は通常のビルド例です。[2 GiB 環境での制約](lab/native/README.md)も確認してください。
+
+```bash
+cd /home/mastodon/live
+RAILS_ENV=production bundle exec rails db:setup
+RAILS_ENV=production bundle exec rails assets:precompile
+```
+
+### サービスを配布する
+
+操作端末に戻り、[systemd と nginx の設定](roles/mastodon_app_systemd/README.md)を確認して実行します。nginx の設定は既定で無効です。有効にする場合は nginx を先にインストールし、`mastodon_manage_nginx: true` を指定してください。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
+  --tags mastodon_services
+```
+
+公開前にサービスの自動起動、TLS 終端、管理者アカウントを設定し、[稼働確認](#稼働確認)を実行します。[Mastodon 公式の構築手順](https://docs.joinmastodon.org/admin/install/)にある対話式セットアップは `.env.production` も生成するため、作成済みの鍵を上書きしないようにしてください。
+
+従来の入口 [mastodon_setup.yml](mastodon_setup.yml) も同じ `install.yml` を呼び出します。リポジトリ内の [inventory.yml](inventory.yml) を使う場合は、隣接する `group_vars/all/vault.yml` の復号が必要です。
+
+## 検証と開発
+
+- [staging.yml](playbooks/staging.yml) は隔離した複製での更新リハーサル用です。[専用インベントリと事前準備](docs/upgrade.md#検証機での更新リハーサル)を確認してください。
+- [Ubuntu 22.04・2 GiB の非 Docker 検証環境](lab/native/README.md)と[Docker 検証環境](lab/README.md)で、4.7.2 → 4.7.10 → 5.0.4 を検証しました。
+- [検証結果と制約](docs/final-check.md)には、`update.yml` による 4.7.10 → 5.0.4 の DB 移行、投稿・画像の照合、再実行の結果を記録しています。
+- [変数の移行表とローカルでの CI 実行方法](docs/operations.md)から、lint、構文検査、反復テスト、復元試験の手順を確認できます。
