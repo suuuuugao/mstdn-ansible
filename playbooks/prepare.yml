@@ -1,0 +1,5 @@
+---
+- name: Prepare a new installation without deploying or starting services
+  ansible.builtin.import_playbook: install.yml
+  vars:
+    mastodon_install_prepare_only: true

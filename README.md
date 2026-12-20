@@ -141,30 +141,29 @@ ansible-vault create "$site/secrets.yml"
 The first pass defers unit installation and restarts. Check user names and paths carefully. Variables passed with `-e` take precedence over the inventory.
 
 ```bash
-ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
-  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
-  --skip-tags mastodon_services -e '{"mastodon_app_services":[]}'
+ansible-playbook -i "$inventory" playbooks/prepare.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass
 ```
 
-Back up the [generated environment file and keys](roles/mastodon_app_config/README.md) securely. On the target host, as the application user in the source directory, initialize **only a new, empty database** and compile the assets. These commands assume a standard build. See the [2 GiB lab notes](lab/native/README.md) for memory constraints.
+Back up the [generated keys](roles/mastodon_app_config/README.md). Create a dedicated empty PostgreSQL database owned by the application role and arrange the required extensions. Check the database name in your configuration. Replace `mastodon_production` below with the exact name. Run this once, before accepting writes.
 
 ```bash
-cd /home/mastodon/live
-RAILS_ENV=production bundle exec rails db:setup
-RAILS_ENV=production bundle exec rails assets:precompile
+ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
+  -e mastodon_initialize_action=database -e mastodon_initialize_confirm=mastodon_production
 ```
 
-### Install services
+### Build assets and activate services
 
-Back on the control machine, review the [systemd units and optional nginx site](roles/mastodon_app_systemd/README.md). To enable nginx configuration, install nginx first and set `mastodon_manage_nginx: true`.
+Review the [units and optional nginx configuration](roles/mastodon_app_systemd/README.md). This step uses a standard asset build. See [2 GiB lab constraints](lab/native/README.md) before using a low-memory host. It starts the units and enables them at boot after a successful build.
 
 ```bash
-ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
+ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --become \
   -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
-  --tags mastodon_services
+  -e mastodon_initialize_action=activate
 ```
 
-Configure startup at boot, TLS termination and an administrator account before going live. Run the [health checks](#health-checks). The interactive setup wizard in [Mastodon's source installation guide](https://docs.joinmastodon.org/admin/install/) also generates `.env.production`. Preserve the keys you already created.
+Run the [health checks](#health-checks). Configure TLS and create an administrator account before publishing. [Initialization and recovery notes](docs/initialization.md) cover interrupted runs and the manual workflow.
 
 The original [mastodon_setup.yml](mastodon_setup.yml) entry point imports the same `install.yml`. Using the repository's [inventory.yml](inventory.yml) requires the password for the adjacent `group_vars/all/vault.yml`.
 
