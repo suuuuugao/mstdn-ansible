@@ -1,19 +1,9 @@
 ---
-- name: Wait for application endpoints without following redirects
-  ansible.builtin.uri:
-    url: "{{ item }}"
-    status_code: [200, 204]
-    follow_redirects: none
-    use_proxy: false
-    timeout: 5
-  register: mastodon_update_probe
-  until: mastodon_update_probe.status | default(-1) in [200, 204]
-  retries: "{{ mastodon_update_health_retries | default(20) }}"
-  delay: 3
-  loop: "{{ [mastodon_update_health] + (mastodon_healthcheck_extra_urls | default([])) }}"
-
-- name: Require every application service to be running
-  ansible.builtin.command:
-    argv: [systemctl, is-active, --quiet, --, "{{ item }}"]
-  loop: "{{ mastodon_update_services }}"
-  changed_when: false
+- name: Require healthy endpoints and active services before proceeding
+  ansible.builtin.include_role:
+    name: mastodon_healthcheck
+    tasks_from: application
+  vars:
+    mastodon_healthcheck_wait: true
+    mastodon_healthcheck_probe_url: "{{ mastodon_update_health }}"
+    mastodon_healthcheck_probe_services: "{{ mastodon_update_services }}"

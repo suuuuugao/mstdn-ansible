@@ -191,7 +191,7 @@ class Playbooks(unittest.TestCase):
         self.assertLess(log.read_text().index("db:migrate normal"), log.read_text().index("systemctl restart"))
 
     def test_staging(self):
-        self.mock_services()
+        url = self.mock_services()
         self.inventory.write_text("[mastodon_staging]\nlocaltest ansible_connection=local\n")
         app = self.directory / "app"
         source = app / "lib/mastodon/version.rb"
@@ -226,12 +226,17 @@ class Playbooks(unittest.TestCase):
         self.run_play("staging")
         self.assertNotIn("git checkout", log.read_text())
         self.assertNotIn("install -s", log.read_text())
+        self.variables.update(mastodon_update_health_retries=0, mastodon_healthcheck_extra_urls=[url + "503"])
+        self.run_play("staging", success=False, check=False)
+        self.assertNotIn("db:migrate normal", log.read_text())
+        self.variables.update(mastodon_healthcheck_extra_urls=[])
+        log.write_text("")
         self.run_play("staging", check=False)
         trace = log.read_text()
         expected = ["rbenv install -s 4.0.10", "nodenv install -s 24.1.0",
                     "git checkout --detach staged", "bundle install", "corepack yarn@4.19.0 install --immutable",
-                    "assets:precompile", "db:migrate true", "systemctl restart", "db:migrate normal",
-                    "systemctl is-active"]
+                    "assets:precompile", "db:migrate true", "systemctl restart", "systemctl is-active",
+                    "db:migrate normal"]
         positions = [trace.index(step) for step in expected]
         self.assertEqual(positions, sorted(positions), trace)
 
