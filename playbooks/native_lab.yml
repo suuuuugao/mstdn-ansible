@@ -1,5 +1,5 @@
 ---
-- name: Upgrade Mastodon in the dedicated Jammy KVM guest
+- name: Upgrade Mastodon in the dedicated Ubuntu KVM guest
   hosts: native_mastodon_lab
   become: true
   gather_facts: false
@@ -10,7 +10,7 @@
           - ansible_play_hosts_all | length == 1
           - ansible_host == "127.0.0.1"
           - ansible_connection == "ssh"
-          - ansible_port | int in [22472, 22473]
+          - ansible_port | int in mastodon_native_guests
 
     - name: Identify the guest
       ansible.builtin.setup:
@@ -18,9 +18,9 @@
     - name: Check the disposable VM identity
       ansible.builtin.assert:
         that:
-          - ansible_facts.hostname == 'mastodon-jammy'
+          - ansible_facts.hostname == 'mastodon-' ~ mastodon_native_guest.name
           - ansible_facts.distribution == 'Ubuntu'
-          - ansible_facts.distribution_version == '22.04'
+          - ansible_facts.distribution_version == mastodon_native_guest.version
           - ansible_facts.memtotal_mb >= 1800 and ansible_facts.memtotal_mb <= 2048
           - ansible_facts.processor_vcpus == 3
           - ansible_facts.virtualization_role == 'guest'
@@ -45,6 +45,13 @@
         loop_var: mastodon_native_release
       when: not ansible_check_mode
   vars:
+    mastodon_native_guests:
+      22472: {name: jammy, version: '22.04'}
+      22473: {name: jammy, version: '22.04'}
+      22476: {name: jammy, version: '22.04'}
+      22477: {name: noble, version: '24.04'}
+      22478: {name: resolute, version: '26.04'}
+    mastodon_native_guest: "{{ mastodon_native_guests[ansible_port | int] }}"
     mastodon_native_action: verify
     mastodon_native_version: "{{ mastodon_native_current.stat.lnk_source | basename if mastodon_native_action == 'verify' else '4.7.2' }}"
     mastodon_lab_services: [mastodon-web, mastodon-sidekiq01, mastodon-streaming@4000]

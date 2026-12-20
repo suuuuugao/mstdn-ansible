@@ -8,12 +8,16 @@ dir=${1:?Absolute path of the disposable lab directory}
 remote=(ssh -F "$dir/ssh.conf" lab)
 resolved=$("${remote[@]:0:3}" -G lab)
 grep -qx 'hostname 127.0.0.1' <<<"$resolved"
-grep -Eq '^port 2247[23]$' <<<"$resolved"
+target_port=$(awk '$1 == "port" {print $2}' <<<"$resolved")
+[[ $target_port =~ ^[0-9]+$ ]]
+source lab/native/guest-profile "$target_port"
+[[ $os == jammy || ! -f $dir/runtime.tar ]]
 grep -qx 'stricthostkeychecking true' <<<"$resolved" || grep -qx 'stricthostkeychecking yes' <<<"$resolved"
-"${remote[@]}" 'test "$(hostname)" = mastodon-jammy && id mastodon && ! test -e /etc/postgresql && sudo mkdir -m 700 /inputs'
+"${remote[@]}" "bash -s -- $target_port" <lab/native/verify-guest
+"${remote[@]}" 'id mastodon && ! test -e /etc/postgresql && sudo mkdir -m 700 /inputs'
 bash lab/native/download "$dir/assets"
 python3 -B lab/native/seed_env.py "$dir/guest.env"
-tar cf - -C lab/native prepare-guest packages.txt inputs.sha256 | "${remote[@]}" 'sudo tar xf - -C /inputs'
+tar cf - -C lab/native prepare-guest verify-guest packages.txt inputs.sha256 | "${remote[@]}" 'sudo tar xf - -C /inputs'
 tar cf - -C "$dir/assets" $(awk '{print $2}' lab/native/inputs.sha256) | "${remote[@]}" 'sudo tar xf - -C /inputs'
 arg=
 if [[ -f $dir/runtime.tar ]]; then
@@ -21,7 +25,5 @@ if [[ -f $dir/runtime.tar ]]; then
   tar cf - -C "$dir" runtime.tar runtime.sha256 | "${remote[@]}" 'sudo tar xf - -C /inputs'
   arg=/inputs/runtime.tar
 fi
-major=${LAB_POSTGRESQL_MAJOR:-14}
-[[ $major =~ ^[1-9][0-9]$ ]]
 "${remote[@]}" "sudo env LAB_POSTGRESQL_MAJOR=$major bash /inputs/prepare-guest $arg"
 "${remote[@]}" 'sudo install -m 600 -o mastodon -g mastodon /dev/stdin /home/mastodon/shared/env' < "$dir/guest.env"

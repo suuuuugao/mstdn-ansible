@@ -1,4 +1,4 @@
-# Ubuntu 22.04 での Mastodon 更新検証
+# Ubuntu の専用 VM での Mastodon 更新検証
 
 専用 KVM ゲストで 4.7.2 を新規構築し、同じ PostgreSQL とメディアを引き継いで 4.7.10、5.0.4 の順に更新した。Docker は使っていない。検証対象は [native_lab.yml](../../playbooks/native_lab.yml) とこのディレクトリのスクリプト。後続の試験では mastodon_app_packages のビルド処理と mastodon_healthcheck も使用した。別の DB とソースで行った update.yml の 4.7.10 → 5.0.4 試験は[最終チェック](../../docs/final-check.md)に記載。staging.yml の全工程による実更新は検証範囲外。
 
@@ -48,16 +48,34 @@ ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e mastodon_native_a
 ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=upgrade -e mastodon_native_version=5.0.4
 ```
 
-バックアップやビルドで失敗した場合は旧サービスの再起動を試みる。DB 移行開始後は自動で戻さない。復元検査はゲストで `sudo bash /tmp/native/restore-check 4.7.10 "$snapshot"` のように実行する。snapshot は /var/backups/mastodon 直下の対象ディレクトリ名。検査用 DB は終了時に削除する。
+バックアップやビルドで失敗した場合は旧サービスの再起動を試みる。DB 移行開始後は自動で戻さない。復元検査はゲストで `sudo bash /usr/local/share/restore-check 4.7.10 "$snapshot"` のように実行する。snapshot は /var/backups/mastodon 直下の対象ディレクトリ名。検査用 DB は終了時に削除する。
 
 ## VM の新規作成と検証の自動化
 
 既定は KVM を使う。KVM 権限がない場合はコマンドの先頭に `LAB_ACCEL=tcg` を付けてソフトウェア仮想化を選べる。ホストには qemu-system-x86_64、qemu-img、genisoimage、SSH、curl、Python の cryptography、ansible-core が必要。
-公式チェックサムと照合済みの Jammy amd64 cloud image を読み取り専用のベースとして保持する。
-リポジトリ直下から未使用の絶対パスを指定する。ホストの 127.0.0.1:22473 を専用に使う。
-仮想ディスク、ゲスト用の鍵、初期設定 ISO は作成先の非公開ディレクトリに置かれる。Git に追加しない。
+各 VM には 3 vCPU と 2 GiB を割り当て、スワップは使用しない。接続先はホストの 127.0.0.1 に限定する。
+
+| LAB_OS | ゲスト | ホスト名 | SSH ポート | Ubuntu 配布の PostgreSQL 既定値 |
+|---|---|---|---|---|
+| jammy（省略可） | 22.04 | mastodon-jammy | 22473（既存 VM のみ 22472、22476 も可） | 14 |
+| noble | 24.04 | mastodon-noble | 22477 | 16 |
+| resolute | 26.04 | mastodon-resolute | 22478 | 18 |
+
+Ubuntu の cloud image と同じ公開ディレクトリの SHA256SUMS、SHA256SUMS.gpg を版ごとに保存する。
+ホストに ubuntu-cloudimage-keyring を用意し、以下のように署名とイメージを照合する。
+Noble と Resolute では作成スクリプトでもこの照合を行う。Jammy では従来どおり事前に検証したファイルを渡せる。
+OS ごとに新しい絶対パスを指定する。仮想ディスク、SSH 鍵、初期設定 ISO、依存ファイルは専用ディレクトリに置き、Git に追加しない。
 
 ```bash
+os=noble
+(
+  cd "$HOME/images/$os"
+  gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
+  awk -v file="*$os-server-cloudimg-amd64.img" '$2 == file {print}' SHA256SUMS | sha256sum -c -
+)
+LAB_OS="$os" lab/native/create-vm "$HOME/.local/share/mstdn-$os" "$HOME/images/$os/$os-server-cloudimg-amd64.img"
+
+# 従来の Jammy
 lab/native/create-vm "$HOME/.local/share/mstdn-rehearsal" "$HOME/images/jammy-server-cloudimg-amd64.img"
 ```
 
@@ -67,7 +85,7 @@ mastodon_native_action=all、verify を順に実行する。停止は作成先�
 VM を作成済みの場合は専用の ssh.conf と hosts.ini を配置したディレクトリを
 `lab/native/provision` に渡して依存導入から実行できる。初期化済みのゲストには再実行しない。
 
-任意の第 3 引数として同じ環境で作成した信頼済み runtime.tar の絶対パスを指定できる。
+Jammy に限り、任意の第 3 引数として同じ環境で作成した信頼済み runtime.tar の絶対パスを指定できる。
 この場合は Ruby、Redis、libvips、Bundler と Yarn のキャッシュを再利用する。
 アーカイブのトップレベルは mastodon ホームの .rbenv、.cache、.yarn、shared/bundle と /opt の native。
 DB、Redis データ、メディア、アプリ設定、リリースツリーは含めない。転送時の SHA-256 は出所を保証しない。
