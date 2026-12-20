@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# No host ports, bind mounts, SSH, sudo or application data.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+db=
+cleanup() {
+  if [[ -n "$db" ]]; then docker rm -fv "$db" >/dev/null; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+db=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust "postgres:${PG_MAJOR:-16}-alpine")
+for i in {1..60}; do
+  if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+  sleep 1
+done
+sql() { docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -At "$@"; }
+sql -c 'CREATE DATABASE source_db'
+sql -c 'CREATE DATABASE restored_db'
+sql -d source_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (42)"
+sql -d restored_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (7)"
+for tool in pg_dump pg_restore; do
+  printf '#!/bin/sh\nexec docker exec -i %s %s -U postgres "$@"\n' "$db" "$tool" > "$work/$tool"
+  chmod 700 "$work/$tool"
+done
+export PATH="$work:$PATH"
+mkdir -p "$work"/{src,dst}/{app/public/system,nginx,units}
+printf 'FAKE=only-test\n' > "$work/src/app/.env.production"
+echo test-media > "$work/src/app/public/system/example"
+echo test-site > "$work/src/nginx/site"
+echo test-unit > "$work/src/units/mastodon-sidekiq01.service"
+cat > "$work/inventory.yml" <<YAML
+all:
+  hosts:
+    drill:
+      ansible_connection: local
+      ansible_become: false
+      mastodon_backup_dir: "$work/backups"
+      mastodon_backup_timestamp: test
+      mastodon_backup_db_name: source_db
+      mastodon_backup_db_user: "$(id -un)"
+      mastodon_backup_app_path: "$work/src/app"
+      mastodon_backup_nginx_conf_dir: "$work/src/nginx"
+      mastodon_backup_systemd_dir: "$work/src/units"
+      mastodon_restore_backup_dir: "$work/backups"
+      mastodon_restore_backup_timestamp: test
+      mastodon_restore_target_db: restored_db
+      mastodon_restore_db_user: "$(id -un)"
+      mastodon_restore_app_user: "$(id -un)"
+      mastodon_restore_app_group: "$(id -gn)"
+      mastodon_restore_manage_services: false
+      mastodon_restore_app_path: "$work/dst/app"
+      mastodon_restore_nginx_conf_dir: "$work/dst/nginx"
+      mastodon_restore_systemd_dir: "$work/dst/units"
+YAML
+play() { ansible-playbook -i "$work/inventory.yml" "playbooks/$1.yml" "${@:2}"; }
+refuse() {
+  if play "$@" >"$work/failure.log" 2>&1; then echo "Unexpected success $*"; exit 1; fi
+  grep -Eq 'failed=1' "$work/failure.log" || { cat "$work/failure.log"; exit 1; }
+}
+play backup
+for artifact in "$work/backups/test/"{*,.env.production}; do
+  [[ "$(stat -c %a "$artifact")" == 600 ]]
+done
+refuse backup
+refuse restore
+play restore --check
+[[ $(sql -d restored_db -c 'SELECT * FROM probe') == 7 ]]
+confirm=mastodon_restore_confirm=true
+refuse restore -e "$confirm" -e mastodon_restore_backup_timestamp=../test
+snapshot="$work/backups/test"
+cp "$snapshot/public_system.tar.gz" "$work/good"
+echo corrupt >> "$snapshot/public_system.tar.gz"
+refuse restore -e "$confirm"
+[[ $(sql -d restored_db -c 'SELECT * FROM probe') == 7 ]]
+[[ ! -f "$work/dst/app/.env.production" ]]
+cp "$work/good" "$snapshot/public_system.tar.gz"
+sql -d restored_db -c 'CREATE VIEW dependent AS SELECT * FROM probe'
+refuse restore -e "$confirm"
+grep -q 'pg_restore: error:' "$work/failure.log"
+[[ $(sql -d restored_db -c 'SELECT * FROM dependent') == 7 ]]
+sql -d restored_db -c 'DROP VIEW dependent'
+play restore -e "$confirm"
+[[ $(sql -d restored_db -c 'SELECT * FROM probe') == 42 ]]
+[[ $(sql -d source_db -c 'SELECT * FROM probe') == 42 ]]
+diff -r "$work/src" "$work/dst"
+echo 'Restore drill passed'

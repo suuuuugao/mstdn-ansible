@@ -1,6 +1,36 @@
 ---
-- name: Include tasks
-  ansible.builtin.include_tasks: generate-secrets.yml
+- name: Inspect the target and identify role-managed settings
+  ansible.builtin.import_tasks: inspect.yml
+  tags: [config, config_validate]
 
-- name: Include tasks
-  ansible.builtin.include_tasks: set-app-config.yml
+- name: Validate the instance identity
+  ansible.builtin.import_tasks: domain.yml
+  tags: [config, config_validate]
+
+- name: Validate Redis settings
+  ansible.builtin.import_tasks: redis.yml
+  tags: [config, config_validate]
+
+- name: Validate database settings
+  ansible.builtin.import_tasks: db.yml
+  tags: [config, config_validate]
+
+- name: Validate search settings
+  ansible.builtin.import_tasks: search.yml
+  tags: [config, config_validate]
+
+- name: Validate mail settings
+  ansible.builtin.import_tasks: smtp.yml
+  tags: [config, config_validate]
+
+- name: Validate storage settings
+  ansible.builtin.import_tasks: storage.yml
+  tags: [config, config_validate]
+
+- name: Prepare keys for a new installation
+  ansible.builtin.import_tasks: secrets.yml
+  tags: [config]
+
+- name: Install the environment and reconcile managed settings
+  ansible.builtin.import_tasks: render.yml
+  tags: [config]

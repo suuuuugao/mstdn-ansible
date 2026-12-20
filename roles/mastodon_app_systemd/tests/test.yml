@@ -1,5 +1,5 @@
 ---
-- name: Role test playbook # noqa: role-name[path]
+- name: Role test playbook
   hosts: all
   roles:
-    - ../mastodon_sys_copyfile
+    - mastodon_app_systemd

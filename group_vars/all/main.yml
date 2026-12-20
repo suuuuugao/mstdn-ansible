@@ -1,34 +1,57 @@
 ---
-mastodon_app_version: 'v4.3.15'
+# Application tag and runtime versions must correspond to the release catalog.
+mastodon_app_version: "v4.3.15"
+mastodon_ruby_version: "3.3.5"
+mastodon_node_version: "22.11.0"
 
-federation:
-  local_domain: 'example.com'
-redis:
-  hostname: 'localhost'
-  port: '6379'
-postgresql:
-  hostname: '/var/run/postgresql'
-  username: 'mastodon'
-  db_name: 'mastodon_production'
-  password: '{{ vault_postgresql_password }}'
-  port: '5432'
-  apt_key:
-    url: 'https://www.postgresql.org/media/keys/ACCC4CF8.asc'
-elasticsearch:
-  enabled: 'false'
-  hostname: 'localhost'
-  port: '9200'
-  username: 'elastic'
-  password: '{{ vault_elasticsearch_password }}'
-smtp:
-  server: ''
-  port: '587'
-  login: ''
-  password: ''
-  from_address: 'notifications@example.com'
-s3:
-  enabled: 'false'
-  bucket: 'files.example.com'
-  aws_access_key_id: ''
-  aws_secret_access_key: ''
-  alias_host: 'files.example.com'
+# Application account, checkout and Rails environment.
+mastodon_app_user_name: mastodon
+mastodon_app_home: "/home/{{ mastodon_app_user_name }}"
+mastodon_app_path: "{{ mastodon_app_home }}/live"
+mastodon_app_anyenv_path: "{{ mastodon_app_home }}/.anyenv"
+mastodon_app_shell_profile: "{{ mastodon_app_home }}/.bash_profile"
+mastodon_app_environment: production
+mastodon_app_local_domain: example.com
+
+# Redis connection for cache and queues.
+mastodon_redis_hostname: localhost
+mastodon_redis_port: 6379
+
+# Use the same credentials for PostgreSQL provisioning and the application.
+mastodon_pg_hostname: /var/run/postgresql
+mastodon_pg_username: mastodon
+mastodon_pg_name: mastodon_production
+mastodon_pg_password: "{{ vault_postgresql_password }}"
+mastodon_pg_port: 5432
+mastodon_db_user_name: "{{ mastodon_pg_username }}"
+mastodon_db_user_password: "{{ mastodon_pg_password }}"
+
+# Search is optional.
+mastodon_es_enabled: false
+mastodon_es_hostname: localhost
+mastodon_es_port: 9200
+mastodon_es_username: elastic
+mastodon_es_password: "{{ vault_elasticsearch_password | default('') }}"
+
+# Outgoing mail.
+mastodon_smtp_server: ""
+mastodon_smtp_port: 587
+mastodon_smtp_login: ""
+mastodon_smtp_password: "{{ vault_mastodon_smtp_password | default('') }}"
+mastodon_smtp_from_address: notifications@example.com
+
+# Optional object storage.
+mastodon_s3_enabled: false
+mastodon_s3_bucket: files.example.com
+mastodon_s3_aws_access_key_id: "{{ vault_mastodon_s3_aws_access_key_id | default('') }}"
+mastodon_s3_aws_secret_access_key: "{{ vault_mastodon_s3_aws_secret_access_key | default('') }}"
+mastodon_s3_alias_host: files.example.com
+
+# Existing Vault keys retain their names inside the encrypted file.
+mastodon_secret_key_base: "{{ vault_mastodon_secret_key_base | default('') }}"
+mastodon_otp_secret: "{{ vault_mastodon_otp_secret | default('') }}"
+mastodon_vapid_private_key: "{{ vault_mastodon_vapid_private_key | default('') }}"
+mastodon_vapid_public_key: "{{ vault_mastodon_vapid_public_key | default('') }}"
+mastodon_active_record_encryption_primary_key: "{{ vault_mastodon_active_record_encryption_primary_key | default('') }}"
+mastodon_active_record_encryption_deterministic_key: "{{ vault_mastodon_active_record_encryption_deterministic_key | default('') }}"
+mastodon_active_record_encryption_key_derivation_salt: "{{ vault_mastodon_active_record_encryption_key_derivation_salt | default('') }}"

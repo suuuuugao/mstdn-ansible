@@ -4,40 +4,40 @@ mastodon_app_anyenv_path: /home/mastodon/.anyenv
 mastodon_app_user_name: mastodon
 mastodon_app_environment: production
 
-# group_vars/all/main.yml からのデフォルトマッピング
-mastodon_app_local_domain: "{{ federation.local_domain | default('') }}"
+mastodon_app_config_group: "{{ mastodon_app_user_name }}"
+mastodon_app_local_domain: ''
 
-mastodon_redis_hostname: "{{ redis.hostname | default('localhost') }}"
-mastodon_redis_port: "{{ redis.port | default('6379') }}"
+mastodon_redis_hostname: 'localhost'
+mastodon_redis_port: '6379'
 
-mastodon_pg_hostname: "{{ postgresql.hostname | default('/var/run/postgresql') }}"
-mastodon_pg_username: "{{ postgresql.username | default('mastodon') }}"
-mastodon_pg_name: "{{ postgresql.db_name | default('mastodon_production') }}"
-mastodon_pg_password: "{{ postgresql.password | default('') }}"
-mastodon_pg_port: "{{ postgresql.port | default('5432') }}"
+mastodon_pg_hostname: '/var/run/postgresql'
+mastodon_pg_username: 'mastodon'
+mastodon_pg_name: 'mastodon_production'
+mastodon_pg_password: ''
+mastodon_pg_port: '5432'
 
 # ES (Elasticsearch) — disabled by default
-mastodon_es_enabled: "{{ elasticsearch.enabled | default('false') }}"
-mastodon_es_hostname: "{{ elasticsearch.hostname | default('') }}"
-mastodon_es_port: "{{ elasticsearch.port | default('') }}"
-mastodon_es_username: "{{ elasticsearch.username | default('') }}"
-mastodon_es_password: "{{ elasticsearch.password | default('') }}"
+mastodon_es_enabled: 'false'
+mastodon_es_hostname: ''
+mastodon_es_port: ''
+mastodon_es_username: ''
+mastodon_es_password: ''
 
 # SMTP optional credentials (server/port/from_address are required but safe to default)
-mastodon_smtp_server: "{{ smtp.server | default('') }}"
-mastodon_smtp_port: "{{ smtp.port | default('587') }}"
-mastodon_smtp_from_address: "{{ smtp.from_address | default('') }}"
-mastodon_smtp_login: "{{ smtp.login | default('') }}"
-mastodon_smtp_password: "{{ smtp.password | default('') }}"
+mastodon_smtp_server: ''
+mastodon_smtp_port: '587'
+mastodon_smtp_from_address: ''
+mastodon_smtp_login: ''
+mastodon_smtp_password: ''
 
 # S3 — disabled by default
-mastodon_s3_enabled: "{{ s3.enabled | default('false') }}"
-mastodon_s3_bucket: "{{ s3.bucket | default('') }}"
-mastodon_s3_aws_access_key_id: "{{ s3.aws_access_key_id | default('') }}"
-mastodon_s3_aws_secret_access_key: "{{ s3.aws_secret_access_key | default('') }}"
-mastodon_s3_alias_host: "{{ s3.alias_host | default('') }}"
+mastodon_s3_enabled: 'false'
+mastodon_s3_bucket: ''
+mastodon_s3_aws_access_key_id: ''
+mastodon_s3_aws_secret_access_key: ''
+mastodon_s3_alias_host: ''
 
-# Secrets (provide via inventory or vault; template uses these fixed values)
+# Initial keys may be provided via Vault. The role never rotates existing keys.
 mastodon_secret_key_base: ""
 mastodon_otp_secret: ""
 mastodon_vapid_private_key: ""
@@ -51,3 +51,9 @@ mastodon_active_record_encryption_primary_key: ""
 # Handler safety gate: set true only in CI/test inventories where services are not fully started.
 # Production MUST leave this false to detect restart failures.
 mastodon_ignore_restart_failure: false
+mastodon_app_services:
+  - mastodon-web
+  - mastodon-sidekiq
+  - mastodon-streaming
+
+mastodon_app_rbenv_root: "{{ mastodon_app_anyenv_path }}/envs/rbenv"

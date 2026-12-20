@@ -1,9 +1,28 @@
 ---
-- name: Include tasks
-  ansible.builtin.include_tasks: anyenv.yml
+- name: Validate runtime requirements
+  ansible.builtin.import_tasks: assert.yml
+  tags: [anyenv, anyenv_assert, install_ruby, install_node, configure_ruby, configure_node, verify_anyenv]
 
-- name: Include tasks
-  ansible.builtin.include_tasks: nodenv.yml
+- name: Prepare the runtime managers
+  ansible.builtin.import_tasks: bootstrap.yml
+  tags: [anyenv, anyenv_bootstrap]
 
-- name: Include tasks
-  ansible.builtin.include_tasks: rbenv.yml
+- name: Install Ruby
+  ansible.builtin.import_tasks: install_ruby.yml
+  tags: [anyenv, install_ruby]
+
+- name: Install Node.js
+  ansible.builtin.import_tasks: install_node.yml
+  tags: [anyenv, install_node]
+
+- name: Configure Ruby
+  ansible.builtin.import_tasks: configure_ruby.yml
+  tags: [anyenv, configure_ruby]
+
+- name: Configure Node.js
+  ansible.builtin.import_tasks: configure_node.yml
+  tags: [anyenv, configure_node]
+
+- name: Verify selected runtimes
+  ansible.builtin.import_tasks: verify.yml
+  tags: [anyenv, verify_anyenv]

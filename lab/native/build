@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+[[ "$(id -un)" == mastodon && "$(hostname)" == mastodon-jammy && "$HOME" == /home/mastodon ]]
+version=$1
+case "$version" in
+  4.7.2|4.7.10|5.0.4) ;;
+  *) exit 2 ;;
+esac
+release="$HOME/releases/$version"
+export PATH="/opt/node/bin:/opt/ffmpeg-static:/opt/native/bin:$HOME/.rbenv/shims:/usr/local/bin:/usr/bin:/bin"
+export RAILS_ENV=production NODE_ENV=production MALLOC_ARENA_MAX=2
+export YARN_NETWORK_CONCURRENCY=8 YARN_TASK_POOL_CONCURRENCY=2 RAYON_NUM_THREADS=2
+export NODE_OPTIONS="--max-old-space-size=1152"
+export BUNDLE_JOBS=2 BUNDLE_FROZEN=true BUNDLE_WITHOUT=development:test
+export BUNDLE_BUILD__CHARLOCK_HOLMES=--with-cxxflags=-std=c++17
+export BUNDLE_BUILD__NOKOGIRI=--use-system-libraries
+export BUNDLE_PATH="$HOME/shared/bundle"
+export BUNDLE_RETRY=3
+if [[ $2 == unpack ]]; then
+  mkdir "$release"
+  tar xf "$HOME/sources/v$version.tgz" -C "$release" --strip-components=1
+  mkdir -p "$HOME/shared/system"
+  ln -s "$HOME/shared/system" "$release/public/system"
+  install -m 0600 "$HOME/shared/env" "$release/.env.production"
+  exit
+fi
+cd "$release"
+case "$2" in
+  yarn) yarn install --immutable ;;
+  bundle) bundle install ;;
+  assets)
+    [[ $version != 5.0.4 ]]
+    bundle exec rails assets:precompile
+    ;;
+  *) exit 2 ;;
+esac

@@ -1,0 +1,23 @@
+---
+- name: Check the effective runtimes in the Mastodon checkout
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_anyenv_environment }}"
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv: "{{ item.argv }}"
+    chdir: "{{ mastodon_app_path }}"
+  loop:
+    - argv: ["{{ mastodon_app_anyenv_rbenv }}/shims/ruby", -e, "print RUBY_VERSION"]
+      expected: ["{{ mastodon_ruby_version }}"]
+    - argv: ["{{ mastodon_app_anyenv_rbenv }}/shims/bundle", --version]
+      expected:
+        - "Bundler version {{ mastodon_app_anyenv_bundler_version }}"
+        - "{{ mastodon_app_anyenv_bundler_version }}"
+    - argv: ["{{ mastodon_app_anyenv_nodenv }}/shims/node", --version]
+      expected: ["v{{ mastodon_node_version }}"]
+    - argv: ["{{ mastodon_app_anyenv_nodenv }}/shims/yarn", --version]
+      expected: ["{{ mastodon_app_anyenv_yarn_version }}"]
+  register: mastodon_app_anyenv_verified
+  changed_when: false
+  failed_when: mastodon_app_anyenv_verified.rc != 0 or mastodon_app_anyenv_verified.stdout not in item.expected

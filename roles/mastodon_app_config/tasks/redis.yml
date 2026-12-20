@@ -1,0 +1,7 @@
+---
+- name: Require a Redis host and a valid port
+  ansible.builtin.assert:
+    that:
+      - mastodon_redis_hostname | length > 0
+      - 1 <= mastodon_redis_port | int <= 65535
+  when: mastodon_app_config_managed

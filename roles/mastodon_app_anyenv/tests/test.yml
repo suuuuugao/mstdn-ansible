@@ -1,5 +1,6 @@
 ---
-- name: Role test playbook
+- name: Exercise anyenv on a prepared test host
   hosts: all
+  gather_facts: false
   roles:
-    - ../mastodon-app-anyenv # noqa:syntax-check[specific]
+    - mastodon_app_anyenv

@@ -1,12 +1,9 @@
 ---
 - name: Restart Mastodon services
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: "{{ item }}"
     state: restarted
-  loop:
-    - mastodon-web
-    - mastodon-sidekiq
-    - mastodon-streaming
+  loop: "{{ mastodon_app_services }}"
   become: true
-  ignore_errors: "{{ mastodon_ignore_restart_failure | default(false) }}"
-  listen: "Restart Mastodon services"
+  register: mastodon_app_config_restart
+  failed_when: mastodon_app_config_restart is failed and not (mastodon_ignore_restart_failure | bool)

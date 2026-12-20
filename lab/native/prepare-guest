@@ -1,0 +1,65 @@
+#!/bin/bash
+# Only for a fresh disposable guest with a dedicated mastodon user.
+set -euo pipefail
+umask 022
+source /etc/os-release
+[[ $EUID == 0 && "$ID" == ubuntu && "$VERSION_ID" == 22.04 ]]
+[[ $(hostname) == mastodon-jammy && $(systemd-detect-virt) =~ ^(kvm|qemu)$ ]]
+[[ $(nproc) == 3 && $(awk '/^MemTotal:/{print $2}' /proc/meminfo) -le 2097152 ]]
+[[ $(getent passwd mastodon | cut -d: -f6) == /home/mastodon ]]
+[[ ! -e /home/mastodon/live && ! -e /home/mastodon/shared && ! -e /etc/postgresql ]]
+root=$(cd "$(dirname "$0")" && pwd)
+cd /inputs
+sha256sum -c "$root/inputs.sha256"
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+apt-get -o Acquire::Retries=3 -o Acquire::Languages=none update
+read -ra packages < "$root/packages.txt"
+apt-get install --no-install-recommends -y "${packages[@]}" nginx postgresql-14 postgresql-client-14 redis-server rbenv
+systemctl disable --now redis-server
+install -d /opt/node /opt/ffmpeg-static /opt/native /build
+tar --no-same-owner -xf node.tar.xz -C /opt/node --strip-components=1
+tar --no-same-owner -xf ffmpeg.tar.xz -C /opt/ffmpeg-static --strip-components=1
+PATH="/opt/node/bin:$PATH" corepack enable --install-directory /opt/node/bin
+install -d -o mastodon -g mastodon /home/mastodon/{sources,releases,shared,log,.rbenv,.rbenv/versions}
+install -o mastodon -g mastodon -m 0600 /inputs/v*.tgz /home/mastodon/sources/
+if [[ -n ${1:-} ]]; then
+  # Only use a trusted cache from another disposable Jammy guest.
+  [[ $1 == /inputs/runtime.tar ]]
+  sha256sum -c runtime.sha256
+  tar -xf "$1" -C /home/mastodon .rbenv .cache .yarn shared/bundle
+  chown -R mastodon:mastodon /home/mastodon/{.rbenv,.cache,.yarn,shared/bundle}
+  tar -xf "$1" -C /opt native
+  echo /opt/native/lib > /etc/ld.so.conf.d/mastodon-lab.conf
+  ldconfig
+else
+  cd /build
+  tar --no-same-owner -xf /inputs/redis.tar.gz
+  make -C redis-7.4.2 -j3 OPTIMIZATION=-O2 MALLOC=libc PREFIX=/opt/native install
+  tar --no-same-owner -xf /inputs/vips.tar.gz
+  (
+    cd vips-8.13.3
+    ./configure --prefix=/opt/native --disable-static --disable-introspection --without-magick --disable-dependency-tracking
+    make -j3
+    make install
+  )
+  echo /opt/native/lib > /etc/ld.so.conf.d/mastodon-lab.conf
+  ldconfig
+  for version in 4.0.6 4.0.10; do
+    tar --no-same-owner -xf "/inputs/ruby-$version.tar.gz"
+    (
+      cd "ruby-$version"
+      prefix=/home/mastodon/.rbenv/versions/$version
+      optflags=-O2 debugflags=-g0 ./configure --prefix="$prefix" --disable-install-doc --disable-yjit --with-jemalloc
+      make -j3
+      make install
+      export PATH="$prefix/bin:$PATH"
+      gem install bundler -v 4.0.18 --no-document
+      if [[ $version == 4.0.10 ]]; then gem install bundler -v 4.1.1 --no-document; fi
+    )
+  done
+fi
+cd /tmp
+runuser -u mastodon -- rbenv rehash
+runuser -u postgres -- createuser mastodon
+runuser -u postgres -- createdb -O mastodon mastodon_lab
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -d mastodon_lab -c 'CREATE EXTENSION pg_stat_statements' -c 'CREATE EXTENSION pg_trgm' -c 'CREATE EXTENSION unaccent'

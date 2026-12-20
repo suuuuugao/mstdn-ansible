@@ -1,0 +1,46 @@
+---
+- name: Check the application path and user
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_path is abs
+      - mastodon_app_user_name | length > 0
+
+- name: Inspect the environment file without reading its contents
+  ansible.builtin.stat:
+    path: "{{ mastodon_app_path }}/.env.production"
+    get_checksum: false
+    get_mime: false
+  become: true
+  register: mastodon_app_config_file
+
+- name: Refuse a symlink or special file
+  ansible.builtin.assert:
+    that: not mastodon_app_config_file.stat.exists or mastodon_app_config_file.stat.isreg
+
+- name: Read only the block markers from existing files
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -Fx
+      - -e
+      - "# BEGIN ANSIBLE MASTODON SETTINGS"
+      - -e
+      - "# END ANSIBLE MASTODON SETTINGS"
+      - "{{ mastodon_app_path }}/.env.production"
+  become: true
+  check_mode: false
+  changed_when: false
+  register: mastodon_app_config_markers
+  failed_when: mastodon_app_config_markers.rc not in [0, 1]
+  when: mastodon_app_config_file.stat.exists
+
+- name: Refuse incomplete or duplicate settings blocks
+  ansible.builtin.assert:
+    that:
+      - >-
+        mastodon_app_config_markers.stdout_lines | default([]) in
+        [[], ['# BEGIN ANSIBLE MASTODON SETTINGS', '# END ANSIBLE MASTODON SETTINGS']]
+
+- name: Preserve existing settings unless the role owns a block
+  ansible.builtin.set_fact:
+    mastodon_app_config_managed: "{{ not mastodon_app_config_file.stat.exists or mastodon_app_config_markers.rc == 0 }}"

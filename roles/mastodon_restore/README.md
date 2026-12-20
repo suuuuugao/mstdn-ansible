@@ -1,57 +1,31 @@
 # mastodon_restore
 
-mastodon_backup ロールで取得したバックアップから Mastodon を復元するロール。
+[バックアップ](../mastodon_backup/README.md)の新形式を使います。旧形式は検査で停止します。
+信頼できる保管元だけを使用してください。SHA256SUMS は破損検出用で、作成者の真正性を保証しません。
 
-## 目的
-
-タイムスタンプ付きバックアップディレクトリから以下を復元する:
-
-- PostgreSQL database (`pg_restore`)
-- `.env.production`
-- `public/system/`（メディアファイル）
-- nginx 設定
-- systemd unit ファイル
-
-**★★★ 破壊的操作はすべて `mastodon_restore_confirm: true` でガード ★★★**
-
-デフォルトは `false`。このフラグが `true` でない限り、いかなる上書きも実行しない。
-
-## 変数
-
-| 変数名 | デフォルト | 説明 |
-|--------|-----------|------|
-| `mastodon_restore_confirm` | `false` | **必須: true にしないと一切の復元操作が走らない** |
-| `mastodon_restore_backup_dir` | `/home/mastodon/backups` | バックアップルートディレクトリ |
-| `mastodon_restore_backup_timestamp` | `""` | 復元元バックアップのサブディレクトリ名（必須） |
-| `mastodon_restore_target_db` | `mastodon_production` | 復元先 DB 名 |
-| `mastodon_restore_db_user` | `mastodon` | pg_restore 実行ユーザ |
-| `mastodon_restore_app_path` | `/home/mastodon/live` | Mastodon アプリケーションパス |
-| `mastodon_restore_nginx_conf_dir` | `/etc/nginx/sites-available` | nginx 設定ディレクトリ |
-| `mastodon_restore_systemd_dir` | `/etc/systemd/system` | systemd unit ディレクトリ |
-
-## 使い方
+## 事前検査
 
 ```bash
-# mastodon_restore_confirm=true を明示的に渡さないと何も起きない
-ansible-playbook -i inventory.yml restore.yml \
-  -e mastodon_restore_confirm=true \
+ansible-playbook -i inventory.yml playbooks/restore.yml --limit HOST --check \
   -e mastodon_restore_backup_timestamp=20260703T120000
 ```
 
-```yaml
-# playbook での指定例
-- hosts: mastodon_servers
-  roles:
-    - role: mastodon_restore
-      vars:
-        mastodon_restore_confirm: true
-        mastodon_restore_backup_timestamp: "20260703T120000"
-```
+保存先、世代、全 5 ファイルのチェックサム、ダンプ目録、tar、復元先ディレクトリを検査します。
+サービス操作やデータ書き込みは行いません。検査に成功しても復元の成功は保証されません。
 
-## 注意事項
+## 隔離した環境での復元
 
-- `mastodon_restore_confirm: false`（デフォルト）では assert で即停止する
-- `mastodon_restore_backup_timestamp` が空の場合も assert で停止する
-- 復元前に mastodon-web/sidekiq/streaming を停止し、復元後に再起動する
-- `become: true` が必要
-- このロールは playbook への配線を含まない（ロール単体完結）
+- [設定一覧](defaults/main.yml)に従い、別のホストに空 DB、アプリ、nginx、systemd の復元先を用意します。
+  DB の変更だけではファイルの上書きを防げません。すべての宛先とサービス名を確認してください。
+- 本実行には `--check` を外し、`-e mastodon_restore_confirm=true` が必要です。
+  `mastodon_restore_manage_services: false` は systemd 操作を省きます。ファイルは復元されます。
+- DB は pg_restore の単一トランザクションで同名オブジェクトを置き換えます。復元先だけにあるオブジェクトや
+  ファイルは削除しません。DB とファイルを一括で元に戻す機能はありません。
+- 停止後に失敗すると自動起動しません。DB、ファイル、サービスを確認してから復旧してください。
+  nginx の再読み込みと systemd の有効化は行いません。
+
+## 自動テスト
+
+`PG_MAJOR=14 bash tests/restore-drill.sh` または `PG_MAJOR=16 bash tests/restore-drill.sh` で
+ネットワークを切った一時 Docker コンテナとダミーデータを使います。実際の DB 上書き、破損時の拒否、
+DB 復元失敗、ファイル内容の一致を確認します。ホストの systemd、sudo、SSH は使いません。

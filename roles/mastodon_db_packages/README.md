@@ -19,8 +19,8 @@ Mastodon が必要とするビルド依存パッケージをインストール�
 
 | 変数名 | 値 | 説明 |
 |--------|----|------|
-| `__mastodon_db_aptkey_url` | `https://www.postgresql.org/media/keys/ACCC4CF8.asc` | PostgreSQL 署名キー URL |
-| `__mastodon_apt_db_packages` | (リスト参照) | インストールするパッケージ一覧 |
+| `mastodon_db_packages_key_url` | `https://www.postgresql.org/media/keys/ACCC4CF8.asc` | PostgreSQL 署名キー URL |
+| `mastodon_db_packages_list` | (リスト参照) | インストールするパッケージ一覧 |
 
 インストールされる主なパッケージ:
 - `postgresql-15`

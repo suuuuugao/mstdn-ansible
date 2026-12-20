@@ -1,68 +1,72 @@
 ---
-- name: Ensure backup directory exists
-  ansible.builtin.file:
-    path: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"
-    state: directory
-    owner: mastodon
-    group: mastodon
-    mode: "0700"
-  become: true
+- name: Validate snapshot name and database identifier
+  ansible.builtin.assert:
+    that:
+      - mastodon_backup_timestamp is match('^[A-Za-z0-9][A-Za-z0-9_.-]*$')
+      - mastodon_backup_db_name is match('^[A-Za-z_][A-Za-z0-9_]*$')
+      - mastodon_backup_dir is abs
+      - mastodon_backup_dir != "/"
+    fail_msg: Invalid backup path or database name
 
-- name: Dump PostgreSQL database
-  ansible.builtin.command:
-    cmd: >
-      pg_dump -Fc {{ mastodon_backup_db_name }}
-      -f {{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}/{{ mastodon_backup_db_name }}.dump
+- name: Create a private snapshot and publish checksums last
   become: true
-  become_user: "{{ mastodon_backup_db_user }}"
-  changed_when: true
+  when: not ansible_check_mode
+  block:
+    - name: Create a dedicated backup root
+      ansible.builtin.command:
+        argv: [mkdir, -p, -m, '0700', --, "{{ mastodon_backup_dir }}"]
+        creates: "{{ mastodon_backup_dir }}"
 
-- name: Backup .env.production
-  ansible.builtin.copy:
-    src: "{{ mastodon_backup_app_path }}/.env.production"
-    dest: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}/.env.production"
-    owner: mastodon
-    group: mastodon
-    mode: "0600"
-    remote_src: true
-  become: true
+    - name: Require a private directory owned by the executing user
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          root={{ mastodon_backup_dir | quote }}
+          test -d "$root"
+          test ! -L "$root"
+          test "$(stat -c '%a:%u' "$root")" = "700:$(id -u)"
+      changed_when: false
 
-- name: Backup media files (public/system)
-  ansible.builtin.archive:
-    path: "{{ mastodon_backup_app_path }}/public/system"
-    dest: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}/public_system.tar.gz"
-    format: gz
-    owner: mastodon
-    group: mastodon
-    mode: "0600"
-  become: true
+    - name: Reserve a new snapshot without overwriting previous runs
+      ansible.builtin.command:
+        argv: [mkdir, -m, '0700', --, "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"]
+      changed_when: true
 
-- name: Backup nginx configuration
-  ansible.builtin.archive:
-    path: "{{ mastodon_backup_nginx_conf_dir }}"
-    dest: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}/nginx_sites_available.tar.gz"
-    format: gz
-    mode: "0600"
-  become: true
+    - name: Stream the application user's dump into protected storage
+      ansible.builtin.shell:
+        chdir: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"
+        cmd: |
+          set -eu
+          umask 077
+          db_user={{ mastodon_backup_db_user | quote }}
+          if [ "$(id -un)" != "$db_user" ]; then
+            set -- runuser -u "$db_user" --
+          else
+            set --
+          fi
+          "$@" pg_dump --no-password -Fc -d {{ mastodon_backup_db_name | quote }} > database.dump
+          pg_restore --list < database.dump > /dev/null
+      changed_when: true
 
-- name: Backup systemd unit files
-  ansible.builtin.shell:
-    cmd: >
-      tar -czf {{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}/systemd_units.tar.gz
-      {{ mastodon_backup_systemd_dir }}/mastodon-*.service
-  become: true
-  changed_when: true
+    - name: Store configuration and media with relative archive paths
+      ansible.builtin.shell:
+        chdir: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"
+        cmd: |
+          set -eu
+          umask 077
+          app={{ mastodon_backup_app_path | quote }}
+          test -s "$app/.env.production"
+          test ! -L "$app/.env.production"
+          test -d "$app/public/system"
+          install -m 0600 "$app/.env.production" .env.production
+          tar -czf public_system.tar.gz -C "$app/public/system" .
+          tar -czf nginx_sites_available.tar.gz -C {{ mastodon_backup_nginx_conf_dir | quote }} .
+          units="$PWD/systemd_units.tar.gz"
+          (cd {{ mastodon_backup_systemd_dir | quote }} && tar -czf "$units" -- mastodon-*.service)
+          sha256sum database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz > .checksums
+          mv .checksums SHA256SUMS
+      changed_when: true
 
-- name: Set backup directory ownership
-  ansible.builtin.file:
-    path: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"
-    state: directory
-    owner: mastodon
-    group: mastodon
-    mode: "0700"
-    recurse: true
-  become: true
-
-- name: Show backup location
-  ansible.builtin.debug:
-    msg: "Backup completed: {{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"
+    - name: Report completed snapshot
+      ansible.builtin.debug:
+        msg: "{{ mastodon_backup_dir }}/{{ mastodon_backup_timestamp }}"

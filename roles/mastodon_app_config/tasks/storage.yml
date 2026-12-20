@@ -1,0 +1,5 @@
+---
+- name: Require a bucket for S3 storage
+  ansible.builtin.assert:
+    that: mastodon_s3_bucket | length > 0
+  when: mastodon_app_config_managed and mastodon_s3_enabled | bool

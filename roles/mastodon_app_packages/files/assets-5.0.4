@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+export NODE_ENV=production RAILS_ENV=production MALLOC_ARENA_MAX=2
+export NODE_OPTIONS=--max-old-space-size=1152
+export RAYON_NUM_THREADS=2
+# Separate the three upstream tasks so Rails and Yarn do not occupy RAM during Vite.
+bundle exec rails runner 'Rails.application.assets.processor.process'
+# Keep production minification and omit optional source maps and size reporting.
+LD_PRELOAD=libjemalloc.so.2 MALLOC_CONF=narenas:2,dirty_decay_ms:0,muzzy_decay_ms:0 \
+  RAYON_NUM_THREADS=1 node --max-old-space-size=640 --max-semi-space-size=4 --input-type=module -e '
+  import { build } from "vite";
+  await build({ mode: "production", build: { sourcemap: false, reportCompressedSize: false } });
+'
+bundle exec rails assets:generate_static_pages

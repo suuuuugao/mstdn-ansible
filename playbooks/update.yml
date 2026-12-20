@@ -1,8 +1,24 @@
 ---
-# アプリ更新 Playbook — git pull / bundle / yarn / migrate / restart
+# アプリ更新 Playbook — checkout / bundle / yarn / config / systemd
 # 使い方: ansible-playbook -i inventory.yml playbooks/update.yml
 - name: Mastodon update
   hosts: all
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Review release requirements and reject downgrades
+      ansible.builtin.import_tasks: tasks/release_plan.yml
+      tags: always
+    - name: Stop before checkout if the dependency installers are unavailable
+      ansible.builtin.assert:
+        that: mastodon_plan_missing_runtime | length == 0
+        fail_msg: "Missing runtime files {{ mastodon_plan_missing_runtime }}. Review playbooks/plan.yml first."
+      tags: always
+    - name: Limit low-memory builds to the tested version before checkout
+      ansible.builtin.import_role:
+        name: mastodon_app_packages
+        tasks_from: check_build
+      when: mastodon_app_low_memory_assets | default(false) | bool
+      tags: always
   roles:
     - mastodon_app_repository
     - mastodon_app_packages

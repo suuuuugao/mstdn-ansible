@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(hostname) == mastodon-jammy && $(id -un) == mastodon ]]
+version=$1
+shift
+case "$version" in
+  live|4.7.2|4.7.10|5.0.4) ;;
+  *) exit 2 ;;
+esac
+if [[ $version == live ]]; then cd "$HOME/live"; else cd "$HOME/releases/$version"; fi
+export PATH="/opt/node/bin:/opt/ffmpeg-static:/opt/native/bin:$HOME/.rbenv/shims:/usr/local/bin:/usr/bin:/bin"
+export BUNDLE_PATH="$HOME/shared/bundle" BUNDLE_FROZEN=true BUNDLE_WITHOUT=development:test
+export RAILS_ENV=production NODE_ENV=production MALLOC_ARENA_MAX=2
+export PGOPTIONS="-c lock_timeout=5s"
+set -a
+source "$HOME/shared/env"
+set +a
+exec "$@"

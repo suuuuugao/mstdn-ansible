@@ -1,0 +1,12 @@
+[Unit]
+Description=Local Redis for the isolated Mastodon VM
+After=network.target
+[Service]
+User=redis
+StateDirectory=lab-redis
+WorkingDirectory=/var/lib/lab-redis
+ExecStart=/opt/native/bin/redis-server --bind 127.0.0.1 --port 6379 --appendonly yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+[Install]
+WantedBy=multi-user.target

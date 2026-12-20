@@ -1,0 +1,36 @@
+---
+- name: Restrict access to an existing environment without changing its contents
+  ansible.builtin.file:
+    path: "{{ mastodon_app_path }}/.env.production"
+    state: file
+    owner: "{{ mastodon_app_user_name }}"
+    group: "{{ mastodon_app_config_group }}"
+    mode: "0600"
+  become: true
+  when: mastodon_app_config_file.stat.exists
+
+- name: Provision keys and settings together on the first run
+  ansible.builtin.template:
+    src: env.production.j2
+    dest: "{{ mastodon_app_path }}/.env.production"
+    owner: "{{ mastodon_app_user_name }}"
+    group: "{{ mastodon_app_config_group }}"
+    mode: "0600"
+    force: false
+  become: true
+  no_log: true
+  diff: false
+  notify: Restart Mastodon services
+  when: not mastodon_app_config_file.stat.exists
+
+- name: Update only the managed settings and preserve keys and local additions
+  ansible.builtin.blockinfile:
+    path: "{{ mastodon_app_path }}/.env.production"
+    marker: "# {mark} ANSIBLE MASTODON SETTINGS"
+    block: "{{ lookup('ansible.builtin.template', 'settings.j2') }}"
+    mode: "0600"
+  become: true
+  no_log: true
+  diff: false
+  notify: Restart Mastodon services
+  when: mastodon_app_config_file.stat.exists and mastodon_app_config_managed

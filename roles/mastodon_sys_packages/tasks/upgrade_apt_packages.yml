@@ -9,6 +9,6 @@
 
 - name: Install common packages
   ansible.builtin.apt:
-    name: "{{ __mastodon_apt_packages }}"
+    name: "{{ mastodon_sys_packages_list }}"
     update_cache: true
     state: present

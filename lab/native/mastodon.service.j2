@@ -1,0 +1,16 @@
+[Unit]
+Description=Mastodon native test {{ item.name }}
+After=network.target postgresql@14-main.service lab-redis.service
+Requires=lab-redis.service
+[Service]
+User=mastodon
+WorkingDirectory=/home/mastodon/live
+ExecStart=/usr/local/bin/lab-run live {{ item.command }}
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=true
+TimeoutStopSec=45
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

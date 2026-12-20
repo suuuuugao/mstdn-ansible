@@ -1,0 +1,39 @@
+---
+- name: Require absolute paths and explicit runtime versions
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_user_name | length > 0
+      - mastodon_app_anyenv_path is abs and mastodon_app_anyenv_path != '/'
+      - mastodon_app_shell_profile is abs
+      - mastodon_app_path is abs
+      - mastodon_node_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+      - mastodon_ruby_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+
+- name: Read the release requirements before modifying the runtime
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  when: not ansible_check_mode
+  block:
+    - name: Read the release's Ruby version
+      ansible.builtin.slurp:
+        src: "{{ mastodon_app_path }}/.ruby-version"
+      register: mastodon_app_anyenv_ruby_file
+
+    - name: Read the Bundler lockfile
+      ansible.builtin.slurp:
+        src: "{{ mastodon_app_path }}/Gemfile.lock"
+      register: mastodon_app_anyenv_lock
+
+    - name: Read the JavaScript package manager pin
+      ansible.builtin.slurp:
+        src: "{{ mastodon_app_path }}/package.json"
+      register: mastodon_app_anyenv_package
+
+    - name: Validate the Ruby, Bundler and Yarn pins
+      ansible.builtin.assert:
+        that:
+          - (mastodon_app_anyenv_ruby_file.content | b64decode | trim) == mastodon_ruby_version
+          - mastodon_app_anyenv_bundler_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+          - (mastodon_app_anyenv_package.content | b64decode | from_json).packageManager is match('^yarn@')
+          - mastodon_app_anyenv_yarn_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+        fail_msg: Check mastodon_ruby_version and the selected release's .ruby-version, Gemfile.lock and package.json.

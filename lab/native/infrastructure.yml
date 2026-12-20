@@ -1,0 +1,62 @@
+---
+- name: Install the local runners
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../lab/native/{{ item }}"
+    dest: "/usr/local/bin/lab-{{ item }}"
+    mode: '0755'
+  loop: [build, run]
+
+- name: Install Redis and nginx configuration
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../lab/native/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: '0644'
+  loop:
+    - {src: redis.service, dest: /etc/systemd/system/lab-redis.service}
+    - {src: nginx.conf, dest: /etc/nginx/sites-available/default}
+
+- name: Configure native services
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../lab/native/mastodon.service.j2"
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    mode: '0644'
+  loop:
+    - {name: mastodon-web, command: 'bundle exec puma -C config/puma.rb'}
+    - {name: mastodon-sidekiq01, command: 'bundle exec sidekiq'}
+    - {name: mastodon-streaming@4000, command: 'node ./streaming/index.js'}
+
+- name: Let nginx traverse the application home
+  ansible.builtin.file:
+    path: /home/mastodon
+    mode: '0711'
+    state: directory
+
+- name: Check isolated nginx listener
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable Redis
+  ansible.builtin.systemd_service:
+    name: lab-redis
+    daemon_reload: true
+    enabled: true
+    state: started
+
+- name: Restart the guest web proxy
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: restarted
+
+- name: Install the fixture and API checks
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../lab/{{ item.src }}"
+    dest: "/usr/local/share/{{ item.dest }}"
+    mode: '0644'
+  loop:
+    - {src: probe.rb, dest: mastodon-probe.rb}
+    - {src: native/check.py, dest: mastodon-check.py}
+    - {src: native/volume.rb, dest: volume.rb}
+    - {src: native/load.py, dest: load.py}
+    - {src: native/rollback-drill, dest: rollback-drill}
+    - {src: native/restore-check, dest: restore-check}

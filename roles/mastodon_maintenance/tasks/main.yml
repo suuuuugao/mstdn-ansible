@@ -34,7 +34,6 @@
         group: root
         mode: "0644"
       become: true
-      ignore_errors: true
 
     - name: Show maintenance mode enabled
       ansible.builtin.debug:
@@ -61,7 +60,6 @@
         path: "{{ mastodon_maintenance_nginx_available_dir }}/maintenance"
         state: absent
       become: true
-      ignore_errors: true
 
     - name: Reload nginx
       ansible.builtin.systemd:

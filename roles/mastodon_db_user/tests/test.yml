@@ -2,4 +2,4 @@
 - name: Role test playbook
   hosts: all
   roles:
-    - ../mastodon-db-user # noqa:syntax-check[specific]
+    - mastodon_db_user

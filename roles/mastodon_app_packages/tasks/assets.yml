@@ -1,0 +1,7 @@
+---
+- name: Build Mastodon 5.0.4 assets in a stopped deployment
+  ansible.builtin.include_tasks:
+    file: compile.yml
+    apply:
+      tags: [mastodon_packages, mastodon_packages_assets]
+  when: mastodon_app_low_memory_assets | bool

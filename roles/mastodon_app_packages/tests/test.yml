@@ -1,5 +1,6 @@
 ---
-- name: Role test playbook
-  hosts: all
+- name: Check the application package role syntax
+  hosts: localhost
+  gather_facts: false
   roles:
-    - ../mastodon-app-packages # noqa:syntax-check[specific]
+    - mastodon_app_packages

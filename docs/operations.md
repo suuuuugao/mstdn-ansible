@@ -1,0 +1,60 @@
+# 運用ロールと設定の移行
+
+[改善ロードマップ #13](https://github.com/suuuuugao/mstdn-ansible/issues/13) で残っていた
+3 件の変更点と検証方法をまとめます。
+
+## [#5](https://github.com/suuuuugao/mstdn-ansible/issues/5) ロールの部分実行
+
+各ロールの `tasks/main.yml` に実行順とタグがあります。個別タグで実行する場合は、前段の処理が完了していることを確認してください。
+
+| ロール | 全体を実行するタグ | 確認に使うタグ |
+|---|---|---|
+| [anyenv](../roles/mastodon_app_anyenv/README.md) | `anyenv` | `verify_anyenv` |
+| [依存パッケージ](../roles/mastodon_app_packages/README.md) | `mastodon_packages` | `mastodon_packages_verify` |
+| [環境設定](../roles/mastodon_app_config/README.md) | `config` | `config_validate` |
+
+既存の `.env.production` に管理マーカーがなければ内容を保持します。
+鍵の保管と設定変更前のバックアップについては [Vault の対応表](vault-usage.md) を参照してください。
+
+## [#9](https://github.com/suuuuugao/mstdn-ansible/issues/9) インベントリの移行
+
+共通設定は [group_vars/all/main.yml](../group_vars/all/main.yml) にあります。
+暗号化済みの `group_vars/all/vault.yml` と共存する既存のディレクトリ構成を維持しています。
+追加のインベントリ、ホスト変数、実行スクリプトで旧名を上書きしている場合、以下の対応で変更してください。
+
+| 旧名 | 現在の指定 |
+|---|---|
+| `federation.local_domain` | `mastodon_app_local_domain` |
+| `redis.hostname`、`redis.port` | `mastodon_redis_hostname`、`mastodon_redis_port` |
+| `postgresql.db_name`、`postgresql.username`、`postgresql.hostname`、`postgresql.port` | `mastodon_pg_name`、`mastodon_pg_username`、`mastodon_pg_hostname`、`mastodon_pg_port` |
+| `postgresql.password` | `mastodon_pg_password`。DB ユーザー作成時にも使用 |
+| `postgresql.apt_key.url` | DB パッケージロールの `mastodon_db_packages_key_url` |
+| `elasticsearch.*`、`smtp.*`、`s3.*` | `mastodon_es_*`、`mastodon_smtp_*`、`mastodon_s3_*` |
+| `lab_action`、`lab_trial` | `mastodon_lab_action`、`mastodon_lab_trial` |
+| `native_action`、`native_version`、`lab_services` | `mastodon_native_action`、`mastodon_native_version`、`mastodon_lab_services` |
+
+`mastodon_app_version` は `v` 付きのリリースタグで指定します。
+`mastodon_ruby_version` と `mastodon_node_version` は数値 3 項で固定します。
+例示した版を変更する際は [版別の要件](releases.md) と対象の `.ruby-version` を確認してください。
+
+## [#10](https://github.com/suuuuugao/mstdn-ansible/issues/10) ローカルでの CI 再現
+
+Python 3.12 の仮想環境をリポジトリ外に用意します。手順は [ci.yml](../.github/workflows/ci.yml) と共通です。
+
+```bash
+python3 -m venv "$HOME/.venvs/mstdn-ci"
+source "$HOME/.venvs/mstdn-ci/bin/activate"
+python3 -m pip install -r requirements-ci.txt
+ansible-galaxy collection install -r requirements.yml
+yamllint --strict .
+ansible-lint --offline
+for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/test.yml; do
+  ansible-playbook -i localhost, "$play" --syntax-check || exit 1
+done
+python3 -B -m unittest discover -s tests -v
+```
+
+ロールの反復テストでは一時ディレクトリと代替コマンドを使い、2 回目に変更がないことや設定・鍵が保持されることを確かめます。
+Docker が使える環境では `PG_MAJOR=14 bash tests/restore-drill.sh` と
+`PG_MAJOR=16 bash tests/restore-drill.sh` で、ネットワークから隔離した PostgreSQL の復元も確認できます。
+GitHub Actions の検証ジョブは公開リポジトリの標準 Ubuntu ランナーで実行します。

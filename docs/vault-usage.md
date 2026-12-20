@@ -1,56 +1,34 @@
-# Ansible Vault Usage
+# Ansible Vault
 
-Sensitive variables are stored in `group_vars/all/vault.yml` (AES256 encrypted).
-
-## Setup vault password
-
-```bash
-echo "your-vault-password" > .vault_pass.txt
-chmod 600 .vault_pass.txt
-# .vault_pass.txt is gitignored — never commit it
-```
-
-## Edit vault
+Keep application settings in [group_vars/all/main.yml](../group_vars/all/main.yml)
+and secrets in the encrypted `group_vars/all/vault.yml`. Ansible loads both files
+for hosts in the repository inventory. Supply the Vault password interactively
+or use a protected password file outside the repository.
 
 ```bash
-ansible-vault edit --vault-password-file .vault_pass.txt group_vars/all/vault.yml
-```
-
-## Run playbook with vault
-
-```bash
-ansible-playbook -i inventory.yml mastodon_setup.yml --vault-password-file .vault_pass.txt
-# or interactively:
+ansible-vault edit group_vars/all/vault.yml
 ansible-playbook -i inventory.yml mastodon_setup.yml --ask-vault-pass
 ```
 
-## Variables in vault.yml
+## Mapping
 
-| Variable | Description | Referenced in |
-|----------|-------------|---------------|
-| `vault_mastodon_pg_password` | PostgreSQL user password | roles/mastodon_app_config |
-| `vault_postgresql_password` | `postgresql.password` in group_vars/all/main.yml | group_vars/all/main.yml |
-| `vault_elasticsearch_password` | `elasticsearch.password` in group_vars/all/main.yml | group_vars/all/main.yml |
-| `vault_mastodon_secret_key_base` | Rails SECRET_KEY_BASE (64+ chars) | roles/mastodon_app_config |
-| `vault_mastodon_otp_secret` | OTP_SECRET (64+ chars) | roles/mastodon_app_config |
-| `vault_mastodon_vapid_private_key` | VAPID private key | roles/mastodon_app_config |
-| `vault_mastodon_vapid_public_key` | VAPID public key | roles/mastodon_app_config |
-| `vault_mastodon_active_record_encryption_*` | ActiveRecord encryption keys | roles/mastodon_app_config |
+| Vault variable | Inventory setting |
+|---|---|
+| `vault_postgresql_password` | `mastodon_pg_password` and, by default, `mastodon_db_user_password` |
+| `vault_elasticsearch_password` | `mastodon_es_password` |
+| `vault_mastodon_smtp_password` | `mastodon_smtp_password` |
+| `vault_mastodon_s3_aws_access_key_id` | `mastodon_s3_aws_access_key_id` |
+| `vault_mastodon_s3_aws_secret_access_key` | `mastodon_s3_aws_secret_access_key` |
+| `vault_mastodon_secret_key_base` | `mastodon_secret_key_base` |
+| `vault_mastodon_otp_secret` | `mastodon_otp_secret` |
+| `vault_mastodon_vapid_private_key` and `vault_mastodon_vapid_public_key` | `mastodon_vapid_private_key` and `mastodon_vapid_public_key` |
+| `vault_mastodon_active_record_encryption_*` | `mastodon_active_record_encryption_*` for the primary key, deterministic key and derivation salt |
 
-Replace all `CHANGE_ME_*` placeholders with real values before production use.
+Replace placeholders before use. If you previously set a separate
+`vault_mastodon_pg_password`, check the existing database user's password before
+consolidating credentials. The database role creates missing users only.
 
-## Vault wiring in group_vars
-
-`group_vars/all/main.yml` references vault variables via Jinja2 templating:
-
-```yaml
-# group_vars/all/main.yml
-postgresql:
-  password: '{{ vault_postgresql_password }}'
-
-elasticsearch:
-  password: '{{ vault_elasticsearch_password }}'
-```
-
-These resolve at playbook runtime when `--vault-password-file` is provided.
-Plain-text passwords (`mastodon123`, `password`) have been removed from `main.yml`.
+On first installation the [config role](../roles/mastodon_app_config/README.md)
+generates omitted application keys. Provide both VAPID keys together or omit
+both. Back up the resulting `.env.production` securely. Existing keys remain in
+place on reruns, including when inventory values change.

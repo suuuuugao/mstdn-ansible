@@ -1,0 +1,103 @@
+#!/bin/bash
+# Only for the isolated native lab. Never discard the running 5.0.4 database.
+set -euo pipefail
+[[ $EUID == 0 && $(hostname) == mastodon-jammy ]]
+cd /tmp
+app=/home/mastodon
+[[ $(readlink "$app/live") == "$app/releases/5.0.4" ]]
+grep -qx 'LOCAL_DOMAIN=mastodon.test' "$app/shared/env"
+grep -qx 'DB_NAME=mastodon_lab' "$app/shared/env"
+snapshot=${1:?Supply a lab 4.7.10 backup}
+[[ $snapshot =~ ^[0-9]{8}T[0-9]{6}-before-5.0.4$ ]]
+src=/var/backups/mastodon/$snapshot
+cmp "$src/.env.production" "$app/shared/env"
+services=(mastodon-web mastodon-sidekiq01 mastodon-streaming@4000)
+pg() { runuser -u postgres -- "$@"; }
+as_app() { runuser -u mastodon -- "$@"; }
+check() { as_app python3 /usr/local/share/mastodon-check.py "$1"; }
+check 5.0.4
+bash /usr/local/share/restore-check 4.7.10 "$snapshot"
+tmp=$(mktemp -d /var/lib/mastodon-drill.XXXXXXXX)
+echo "Drill evidence: $tmp"
+saved="saved_lab_$$"
+failed="failed_lab_$$"
+restore_db() {
+  pg createdb -O mastodon "$1"
+  pg psql -Xq -v ON_ERROR_STOP=1 -d "$1" -c 'CREATE EXTENSION pg_stat_statements'
+  as_app pg_restore --no-comments --no-owner --single-transaction -d "$1" < "$2"
+}
+rename_db() {
+  pg psql -Xq -v ON_ERROR_STOP=1 -c "ALTER DATABASE $1 RENAME TO $2"
+}
+start_app() {
+  systemctl start lab-redis
+  systemctl start "${services[@]}"
+  for _ in {1..90}; do
+    if curl -fs http://127.0.0.1:8080/health >/dev/null && curl -fs http://127.0.0.1:8080/api/v1/streaming/health >/dev/null; then
+      sleep 3
+      return
+    fi
+    sleep 1
+  done
+  return 1
+}
+stop_app() {
+  systemctl stop "${services[@]}"
+  systemctl stop lab-redis
+}
+cleanup() {
+  trap - EXIT
+  stop_app
+  if [[ -d $tmp/redis ]]; then
+    if [[ -d /var/lib/lab-redis ]]; then mv /var/lib/lab-redis "$tmp/redis-test"; fi
+    mv "$tmp/redis" /var/lib/lab-redis
+  fi
+  if [[ -d $tmp/media ]]; then
+    if [[ -d $app/shared/system ]]; then mv "$app/shared/system" "$tmp/media-test"; fi
+    mv "$tmp/media" "$app/shared/system"
+  fi
+  if pg psql -XAtc 'SELECT datname FROM pg_database' | grep -qx "$saved"; then
+    if pg psql -XAtc 'SELECT datname FROM pg_database' | grep -qx mastodon_lab; then
+      rename_db mastodon_lab "drilled_lab_$$"
+    fi
+    rename_db "$saved" mastodon_lab
+  fi
+  ln -sfn "$app/releases/5.0.4" "$app/live"
+  start_app
+  check 5.0.4
+}
+restore_db "trial_$$" "$src/database.dump"
+trap cleanup EXIT
+stop_app
+rename_db mastodon_lab "$saved"
+rename_db "trial_$$" mastodon_lab
+mv /var/lib/lab-redis "$tmp/redis"
+mv "$app/shared/system" "$tmp/media"
+install -d -o mastodon -g mastodon "$app/shared/system"
+as_app tar xzf - -C "$app/shared/system" < "$src/public_system.tar.gz"
+ln -sfn "$app/releases/4.7.10" "$app/live"
+start_app
+check 4.7.10
+as_app lab-run live bundle exec rails runner /usr/local/share/volume.rb
+stop_app
+as_app pg_dump -Fc mastodon_lab > "$tmp/before.dump"
+systemctl start lab-redis
+as_app env SKIP_POST_DEPLOYMENT_MIGRATIONS=true lab-run 5.0.4 bundle exec rails db:migrate > "$tmp/migrations"
+[[ $(grep -c ' migrated ' "$tmp/migrations") == 18 ]]
+echo '18 migrations applied. Injecting a failed activation.'
+ln -sfn "$app/releases/unavailable-drill" "$app/live"
+if systemctl start mastodon-web && sleep 2 && curl -fs http://127.0.0.1:8080/health; then
+  echo 'Unexpected success' >&2
+  exit 1
+fi
+systemctl stop mastodon-web
+systemctl reset-failed mastodon-web || true
+systemctl stop lab-redis
+mv /var/lib/lab-redis "$tmp/redis-migrated"
+rename_db mastodon_lab "$failed"
+restore_db mastodon_lab "$tmp/before.dump"
+ln -sfn "$app/releases/4.7.10" "$app/live"
+start_app
+check 4.7.10
+[[ $(as_app psql -XAt mastodon_lab -c 'SELECT count(*) FROM statuses') == 100002 ]]
+echo 'Rollback verified: 4.7.10, 100002 statuses'

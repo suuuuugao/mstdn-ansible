@@ -1,5 +1,5 @@
 ---
-__mastodon_apt_packages:
+mastodon_sys_packages_list:
   - curl
   - wget
   - gnupg

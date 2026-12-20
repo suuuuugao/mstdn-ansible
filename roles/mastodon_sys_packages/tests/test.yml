@@ -1,7 +1,7 @@
 ---
-- name: Role test playbook # noqa: role-name[path]
+- name: Role test playbook
   hosts: all
   vars:
     ansible_become: false
   roles:
-    - ../mastodon_sys_packages
+    - mastodon_sys_packages

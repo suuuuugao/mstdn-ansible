@@ -1,0 +1,27 @@
+---
+- name: Install the requested Node.js toolchain
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_anyenv_environment }}"
+  block:
+    - name: Install nodenv and node-build
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_path }}/bin/anyenv", install, -s, nodenv]
+        creates: "{{ mastodon_app_anyenv_nodenv }}/bin/nodenv"
+      register: mastodon_app_anyenv_nodenv_install
+      retries: 3
+      delay: 10
+      until: mastodon_app_anyenv_nodenv_install is succeeded
+
+    - name: Check the node-build plugin before installing a runtime
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_anyenv_nodenv }}/plugins/node-build"
+        follow: true
+      register: mastodon_app_anyenv_nodenv_plugin
+      failed_when: not (mastodon_app_anyenv_nodenv_plugin.stat.isdir | default(false))
+      when: not ansible_check_mode
+
+    - name: Install the pinned Node.js release
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_nodenv }}/bin/nodenv", install, -s, "{{ mastodon_node_version }}"]
+        creates: "{{ mastodon_app_anyenv_node_bin }}/node"

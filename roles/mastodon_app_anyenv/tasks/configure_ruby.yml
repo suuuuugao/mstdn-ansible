@@ -1,0 +1,42 @@
+---
+- name: Configure rbenv and the release's Bundler
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_anyenv_environment }}"
+  when: not ansible_check_mode
+  block:
+    - name: Select the global Ruby version for the application user
+      ansible.builtin.copy:
+        content: "{{ mastodon_ruby_version }}\n"
+        dest: "{{ mastodon_app_anyenv_rbenv }}/version"
+        mode: "0644"
+
+    - name: Inspect installed Bundler versions
+      ansible.builtin.command:
+        argv:
+          - "{{ mastodon_app_anyenv_ruby_bin }}/gem"
+          - list
+          - --installed
+          - bundler
+          - --version
+          - "{{ mastodon_app_anyenv_bundler_version }}"
+      changed_when: false
+      register: mastodon_app_anyenv_gem
+      failed_when: mastodon_app_anyenv_gem.rc not in [0, 1]
+
+    - name: Install the locked Bundler when missing
+      ansible.builtin.command:
+        argv:
+          - "{{ mastodon_app_anyenv_ruby_bin }}/gem"
+          - install
+          - bundler
+          - --version
+          - "{{ mastodon_app_anyenv_bundler_version }}"
+          - --no-document
+      changed_when: true
+      when: mastodon_app_anyenv_gem.rc == 1
+
+    - name: Ensure the Bundler shim exists
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_rbenv }}/bin/rbenv", rehash]
+        creates: "{{ mastodon_app_anyenv_rbenv }}/shims/bundle"

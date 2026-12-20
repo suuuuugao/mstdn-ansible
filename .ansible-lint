@@ -1,2 +1,10 @@
 ---
+# Public mastodon_* settings are shared across roles (e.g. mastodon_app_path).
 var_naming_pattern: "^(mastodon|ansible)_[a-z0-9_]+$"
+skip_list:
+  - var-naming[no-role-prefix]
+exclude_paths:
+  - .git/
+  - .ansible/
+  - legacy/
+  - group_vars/all/vault.yml

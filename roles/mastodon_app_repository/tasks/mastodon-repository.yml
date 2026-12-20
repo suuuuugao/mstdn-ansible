@@ -1,14 +1,9 @@
 ---
-- name: Check app user
-  ansible.builtin.user:
-    name: "{{ mastodon_app_user_name }}"
-    state: present
-  failed_when:
-    - __result.append is exists
-    - __result.append == false
-    - __result.changed == true
-  check_mode: true
-  register: __result
+- name: Require the application account before checkout
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ mastodon_app_user_name }}"
+  when: not ansible_check_mode
 
 - name: Git clone mastodon
   become: true
@@ -17,4 +12,3 @@
     repo: "{{ mastodon_app_repository }}"
     dest: "{{ mastodon_app_path }}"
     version: "{{ mastodon_app_version }}"
-  register: res_git_mastodon
