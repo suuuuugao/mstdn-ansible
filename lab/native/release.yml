@@ -160,7 +160,7 @@
   ansible.builtin.include_role:
     name: mastodon_healthcheck
   vars:
-    mastodon_healthcheck_services: "{{ mastodon_lab_services + ['lab-redis', 'nginx', 'postgresql@14-main'] }}"
+    mastodon_healthcheck_services: "{{ mastodon_lab_services + ['lab-redis', 'nginx', 'postgresql@' ~ (mastodon_postgresql_major | default(14)) ~ '-main'] }}"
     mastodon_healthcheck_db_mode: ready
     mastodon_healthcheck_db_name: mastodon_lab
     mastodon_healthcheck_strict: true

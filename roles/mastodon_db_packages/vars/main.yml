@@ -21,7 +21,8 @@ mastodon_db_packages_list:
 #  - nginx
 #  - redis-server
 #  - redis-tools
-  - postgresql-15
+  - "postgresql-{{ mastodon_postgresql_major }}"
+  - "postgresql-client-{{ mastodon_postgresql_major }}"
 #  - postgresql-contrib # ポスグレの最新版(開発版)
   - python3-psycopg2
 #  - certbot

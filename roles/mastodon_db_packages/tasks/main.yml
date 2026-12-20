@@ -1,3 +1,8 @@
 ---
-- name: Include tasks
+- name: Inspect installed PostgreSQL clusters before adding packages
+  ansible.builtin.import_tasks: cluster.yml
+  vars:
+    mastodon_db_packages_allow_empty: true
+
+- name: Install the selected database version
   ansible.builtin.import_tasks: add-apt-packages.yml

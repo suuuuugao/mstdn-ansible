@@ -1,0 +1,33 @@
+---
+- name: Require a PostgreSQL major version and valid local port
+  ansible.builtin.assert:
+    that:
+      - mastodon_postgresql_major | string is match('^[1-9][0-9]$')
+      - 1 <= mastodon_pg_port | default(5432) | int <= 65535
+
+- name: Look for PostgreSQL cluster tooling
+  ansible.builtin.stat:
+    path: /usr/bin/pg_lsclusters
+    get_checksum: false
+  register: mastodon_db_packages_tool
+
+- name: Inspect existing local PostgreSQL clusters
+  ansible.builtin.command:
+    argv: [/usr/bin/pg_lsclusters, --no-header]
+  become: true
+  check_mode: false
+  changed_when: false
+  when: mastodon_db_packages_tool.stat.exists
+  register: mastodon_db_packages_clusters
+
+- name: Refuse to install over an unexpected or ambiguous cluster
+  vars:
+    mastodon_db_packages_rows: "{{ mastodon_db_packages_clusters.stdout_lines | default([]) }}"
+  ansible.builtin.assert:
+    that:
+      - >-
+        (mastodon_db_packages_allow_empty | default(false) | bool and mastodon_db_packages_rows | length == 0)
+        or (mastodon_db_packages_rows | length == 1 and
+            mastodon_db_packages_rows[0].split()[:3] ==
+            [mastodon_postgresql_major | string, 'main', mastodon_pg_port | default(5432) | string])
+    fail_msg: Check pg_lsclusters, mastodon_postgresql_major and mastodon_pg_port. Existing clusters will not be migrated.

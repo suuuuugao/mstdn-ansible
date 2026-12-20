@@ -87,3 +87,6 @@ sudo bash /usr/local/share/rollback-drill "$snapshot"
 sudo -Hu mastodon lab-run live bundle exec rails runner /usr/local/share/volume.rb
 sudo -Hu mastodon python3 /usr/local/share/load.py
 ```
+
+検証 DB のメジャーは作成時に `LAB_POSTGRESQL_MAJOR` で選択できます。Jammy は従来どおり 14 が既定です。
+専用インベントリを手動作成する場合は導入した版に合わせて `mastodon_postgresql_major` を指定してください。
