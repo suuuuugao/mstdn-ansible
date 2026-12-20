@@ -6,15 +6,6 @@
       - mastodon_healthcheck_services | length > 0
       - mastodon_healthcheck_expected_version | length == 0 or mastodon_healthcheck_instance_url | length > 0
 
-- name: Check systemd service status
-  ansible.builtin.command:
-    argv: [systemctl, is-active, "{{ item }}"]
-  loop: "{{ mastodon_healthcheck_services }}"
-  register: mastodon_healthcheck_svc_status
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
 - name: Check PostgreSQL with a read-only query
   ansible.builtin.command:
     argv: [psql, -X, -w, -d, "{{ mastodon_healthcheck_db_name }}", -Atc, "SELECT 1;"]
@@ -45,18 +36,12 @@
   failed_when: false
   check_mode: false
 
-- name: Check HTTP endpoints
-  ansible.builtin.uri:
-    url: "{{ item }}"
-    status_code: [200, 204]
-    timeout: 10
-    follow_redirects: none
-    use_proxy: false
-  loop: "{{ [mastodon_healthcheck_http_url] + mastodon_healthcheck_extra_urls }}"
-  register: mastodon_healthcheck_http_check
-  changed_when: false
-  failed_when: false
-  check_mode: false
+- name: Collect application status without interrupting the report
+  ansible.builtin.import_tasks: application.yml
+  vars:
+    mastodon_healthcheck_wait: false
+    mastodon_healthcheck_probe_services: "{{ mastodon_healthcheck_services }}"
+    mastodon_healthcheck_probe_url: "{{ mastodon_healthcheck_http_url }}"
 
 - name: Report all results before enforcing strict mode
   vars:

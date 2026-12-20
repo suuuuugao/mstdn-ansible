@@ -129,17 +129,11 @@
       loop: "{{ mastodon_staging_services }}"
       when: not ansible_check_mode
 
-    - name: Wait for the web process before running post-deployment migrations
-      ansible.builtin.uri:
-        url: "{{ mastodon_healthcheck_http_url | default('http://127.0.0.1:3000/health') }}"
-        status_code: [200, 204]
-        follow_redirects: none
-        use_proxy: false
-        timeout: 5
-      register: mastodon_staging_startup
-      until: mastodon_staging_startup.status | default(-1) in [200, 204]
-      retries: 20
-      delay: 3
+    - name: Wait for all staging endpoints and units before post-deployment migrations
+      ansible.builtin.import_tasks: tasks/update_health.yml
+      vars:
+        mastodon_update_services: "{{ mastodon_staging_services }}"
+        mastodon_update_health: "{{ mastodon_healthcheck_http_url | default('http://127.0.0.1:3000/health') }}"
       when: not ansible_check_mode
 
     - name: Run post-deployment migrations after successful restart
