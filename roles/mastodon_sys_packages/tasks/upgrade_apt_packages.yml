@@ -1,14 +1,16 @@
 ---
-- name: Fetch apt repositories and upgrade apt packages
+- name: Upgrade the operating system on request
   ansible.builtin.apt:
     update_cache: true
     upgrade: full
-    autoremove: true
-    autoclean: true
-    state: present
+  when: mastodon_sys_full_upgrade | bool
 
-- name: Install common packages
+- name: Remove unused dependencies on request
   ansible.builtin.apt:
-    name: "{{ mastodon_sys_packages_list }}"
-    update_cache: true
-    state: present
+    autoremove: true
+  when: mastodon_sys_autoremove | bool
+
+- name: Clean obsolete package archives on request
+  ansible.builtin.apt:
+    autoclean: true
+  when: mastodon_sys_autoclean | bool

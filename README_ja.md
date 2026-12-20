@@ -123,7 +123,9 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 
 ## 初回構築
 
-**既存のサーバーにこの手順を適用しないでください。** OS のパッケージを更新し、既定で UID 2000 のアプリ用ユーザー、PostgreSQL 15、DB ユーザーを作成します。UID の空き、Redis、対象版に必要なメディア処理ツール、メール配送、DNS、TLS を事前に確認してください。
+**既存のサーバーにこの手順を適用しないでください。** 必要なパッケージを導入し、既定で UID 2000 のアプリ用ユーザー、PostgreSQL 15、DB ユーザーを作成します。UID の空き、Redis、対象版に必要なメディア処理ツール、メール配送、DNS、TLS を事前に確認してください。
+
+OS 全体の更新と不要パッケージ削除には[明示的な設定](roles/mastodon_sys_packages/README.md)が必要です。セキュリティ更新は別途計画してください。
 
 ### 設定と鍵を用意する
 

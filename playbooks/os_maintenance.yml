@@ -1,0 +1,11 @@
+---
+- name: Apply requested Ubuntu package maintenance independently of Mastodon
+  hosts: all
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Execute only the selected package maintenance operations
+      ansible.builtin.import_role:
+        name: mastodon_sys_packages
+        tasks_from: upgrade_apt_packages
+      become: true

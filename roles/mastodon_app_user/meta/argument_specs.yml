@@ -15,7 +15,16 @@ argument_specs:
           - Username to execute Mastodon application.
           - Execute application processes (web, sidekiq, streaming, and other...)
           - Defaults `mastodon`
+      mastodon_app_user_uid:
+        type: int
+        default: 2000
+        description: UID for new accounts. Existing accounts must match.
+      mastodon_app_user_password_hash:
+        type: str
+        no_log: true
+        description: Optional persistent password hash for explicit rotation.
       mastodon_app_user_password:
+        no_log: true
         type: str
         required: false
         default:

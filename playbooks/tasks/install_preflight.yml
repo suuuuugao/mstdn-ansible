@@ -1,0 +1,41 @@
+---
+- name: Read the same release catalog as the upgrade planner
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/vars/releases.json"
+    name: mastodon_install_catalog
+
+- name: Require a known target platform and stable release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version in ['22.04', '24.04', '26.04']
+      - mastodon_app_version is defined and mastodon_app_version in mastodon_install_catalog.mastodon_releases
+
+- name: Check requested runtimes and install paths before making changes
+  vars:
+    mastodon_install_target: "{{ mastodon_install_catalog.mastodon_releases[mastodon_app_version] }}"
+  ansible.builtin.assert:
+    that:
+      - mastodon_ruby_version == mastodon_install_target.ruby
+      - mastodon_node_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+      - mastodon_node_version is version(mastodon_install_target.minimum.node, '>=')
+      - mastodon_app_user_name is match('^[a-z_][a-z0-9_-]*$') and mastodon_app_user_name != 'root'
+      - mastodon_app_path is abs and mastodon_app_path != '/'
+      - mastodon_app_home is abs and mastodon_app_home != '/'
+      - mastodon_app_anyenv_path is abs and mastodon_app_anyenv_path != '/'
+      - mastodon_app_shell_profile is abs
+      - (mastodon_vapid_private_key | length > 0) == (mastodon_vapid_public_key | length > 0)
+    fail_msg: Check the requested Ruby and Node.js versions, service account, paths and VAPID pair.
+
+- name: Validate the configured installation settings without running setup
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/mastodon_app_config/tasks/{{ item }}.yml"
+  vars:
+    mastodon_app_config_managed: true
+  loop: [domain, db, redis, smtp, search, storage]
+
+- name: Check that database settings can be resolved without exposing credentials
+  ansible.builtin.assert:
+    that:
+      - mastodon_pg_password is string
+      - mastodon_db_user_name | length > 0
+  no_log: true

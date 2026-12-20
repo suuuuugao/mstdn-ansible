@@ -3,6 +3,10 @@
 # 使い方: ansible-playbook -i inventory.yml playbooks/install.yml
 - name: Mastodon install (full setup)
   hosts: all
+  pre_tasks:
+    - name: Check installation inputs before modifying the host
+      ansible.builtin.import_tasks: tasks/install_preflight.yml
+      tags: [mastodon_preflight]
   roles:
     - mastodon_sys_packages
     - mastodon_app_user

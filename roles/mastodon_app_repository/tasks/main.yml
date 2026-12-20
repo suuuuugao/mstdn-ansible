@@ -1,3 +1,7 @@
 ---
+- name: Require a release before checking out the repository
+  ansible.builtin.assert:
+    that: mastodon_app_version is defined and mastodon_app_version | length > 0
+
 - name: Include tasks
   ansible.builtin.include_tasks: mastodon-repository.yml

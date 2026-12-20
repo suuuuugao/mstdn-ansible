@@ -1,9 +1,7 @@
 mastodon_sys_packages
 =====================
 
-システム全体の apt パッケージを更新 (`apt full-upgrade`) し、
-他のロールが必要とする共通システムパッケージをインストールする。
-Mastodon セットアップの最初に実行することを想定している。
+構築に必要なパッケージのみを通常インストールします。OS の保守は明示した場合に実行します。
 
 対応 OS
 -------
@@ -16,10 +14,13 @@ Mastodon セットアップの最初に実行することを想定している�
 必要変数
 --------
 
-ユーザ設定変数なし。内部変数のみ (`vars/main.yml`):
+保守用の設定はすべて既定で無効です。
 
 | 変数名 | 説明 |
 |--------|------|
+| `mastodon_sys_full_upgrade` | OS 全体を更新 |
+| `mastodon_sys_autoremove` | 不要になった依存を削除 |
+| `mastodon_sys_autoclean` | 古いパッケージキャッシュを削除 |
 | `mastodon_sys_packages_list` | インストールする共通パッケージ一覧 |
 
 インストールされるパッケージ:
@@ -45,14 +46,21 @@ systemd / nginx / postgresql への影響
 再実行時の挙動 (冪等性)
 ------------------------
 
-- **upgrade_apt_packages.yml**:
-  - `apt` (upgrade: full): 毎回実行される。アップグレード対象パッケージがある場合は `changed`、なければ `ok`。
-  - `apt` (共通パッケージ): 全パッケージがインストール済みであれば `ok`。
+導入済みで APT キャッシュが有効なら通常の再実行で変更はありません。保守は指定した項目のみ実行します。
 
 使用 tags
 ---------
 
-なし。
+通常の導入は `mastodon_sys_packages`、保守は `mastodon_os_maintenance` です。
+従来の全体更新と削除を行う場合は、メンテナンス時間を設けて対象パッケージと復旧方法を確認します。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/os_maintenance.yml --limit staging --check --diff \
+  -e mastodon_sys_full_upgrade=true -e mastodon_sys_autoremove=true -e mastodon_sys_autoclean=true
+```
+
+実行には `--check` を外します。個別の変数を省略するとその処理をスキップします。
+適用済みの OS 更新を取り消すには事前に取得したスナップショット等が必要です。セキュリティ更新は別途計画してください。
 
 Requirements
 ------------

@@ -1,0 +1,26 @@
+---
+- name: Require a nonprivileged application identity
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_user_name is match('^[a-z_][a-z0-9_-]*$') and mastodon_app_user_name != 'root'
+      - mastodon_app_user_uid | string is match('^[1-9][0-9]*$')
+      - 1000 <= mastodon_app_user_uid | int < 65534
+      - mastodon_app_home is abs and mastodon_app_home != '/'
+
+- name: Look up the requested account and numeric UID
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item }}"]
+  loop: ["{{ mastodon_app_user_name }}", "{{ mastodon_app_user_uid | string }}"]
+  register: mastodon_app_user_lookup
+  changed_when: false
+  check_mode: false
+  failed_when: mastodon_app_user_lookup.rc not in [0, 2]
+
+- name: Reject an occupied UID or a change to an existing UID
+  ansible.builtin.assert:
+    that:
+      - item.rc == 2 or (item.stdout.split(':')[0] == mastodon_app_user_name and item.stdout.split(':')[2] == mastodon_app_user_uid | string)
+    fail_msg: Set mastodon_app_user_uid to the existing account UID or choose a free UID for a new account.
+  loop: "{{ mastodon_app_user_lookup.results }}"
+  loop_control:
+    label: "{{ item.item }}"

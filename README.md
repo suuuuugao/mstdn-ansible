@@ -123,7 +123,9 @@ The update preserves `.env.production`, nginx configuration and systemd units. F
 
 ## First installation
 
-**Use this procedure only on a new host.** The install playbook upgrades OS packages and, by default, provisions an application user with UID 2000, PostgreSQL 15 and a database role. Check that the UID is free. Arrange Redis, release-specific media tools, mail delivery, DNS and TLS.
+**Use this procedure only on a new host.** The install playbook installs required packages and, by default, provisions an application user with UID 2000, PostgreSQL 15 and a database role. Check that the UID is free. Arrange Redis, release-specific media tools, mail delivery, DNS and TLS.
+
+System upgrades and removal of unused packages now require [explicit settings](roles/mastodon_sys_packages/README.md). Schedule OS security updates separately.
 
 ### Prepare settings and secrets
 

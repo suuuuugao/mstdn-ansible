@@ -74,3 +74,15 @@ GitHub Actions の検証ジョブは公開リポジトリの標準 Ubuntu ラン
 
 共通設定もない場合は各ロールの従来の既定値を用います。DB 操作を行う OS ユーザーは DB ロール名から推測しません。
 別のホストへの復元では各復元先を固定し、必ず `--check` で確認してください。
+
+## 構築前の読み取り専用チェック
+
+新規構築で使うインベントリ、設定、Vault を指定して、次のコマンドで対象 OS と設定を確認できます。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check --tags mastodon_preflight \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass
+```
+
+通常の構築でもパッケージ変更前に同じ検査を行います。サービス設定などのタグ単独実行では構築用の版指定は不要です。
+この検査はパッケージの提供状況や実際のビルド結果を保証しません。ソース取得後にロールが lockfile を検査します。
