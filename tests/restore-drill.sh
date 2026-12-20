@@ -19,7 +19,7 @@ sql -c 'CREATE DATABASE source_db'
 sql -c 'CREATE DATABASE restored_db'
 sql -d source_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (42)"
 sql -d restored_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (7)"
-for tool in pg_dump pg_restore; do
+for tool in pg_dump pg_restore psql; do
   printf '#!/bin/sh\nexec docker exec -i %s %s -U postgres "$@"\n' "$db" "$tool" > "$work/$tool"
   chmod 700 "$work/$tool"
 done
@@ -104,3 +104,34 @@ cmp "$work/src/nginx/social.conf" "$work/dst/nginx/social.conf"
 test ! -e "$work/dst/units/mastodon-sidekiq01.service"
 test ! -e "$work/dst/nginx/site"
 echo 'Selected files restored'
+
+
+# Preserve the existing extension and its administrator's comment only on explicit request.
+preserve=mastodon_restore_preserve_pg_stat_statements=true
+refuse restore --check -e "$preserve"
+sql -d source_db -c 'CREATE EXTENSION pg_stat_statements'
+play backup -e mastodon_backup_timestamp=extensions
+ext=mastodon_restore_backup_timestamp=extensions
+refuse restore --check -e "$preserve" -e "$ext"
+sql -d restored_db -c "CREATE EXTENSION pg_stat_statements; COMMENT ON EXTENSION pg_stat_statements IS 'keep-me'"
+sql -d restored_db -c 'UPDATE probe SET id=7'
+# Copy only the archive index into this network-isolated container.
+export DRILL_DB="$db"
+cat >"$work/pg_restore" <<'SCRIPT'
+#!/bin/bash
+set -eu
+args=()
+for arg in "$@"; do
+  if [[ $arg == --use-list=* ]]; then
+    docker cp "${arg#*=}" "$DRILL_DB:/tmp/restore-toc"
+    arg=--use-list=/tmp/restore-toc
+  fi
+  args+=("$arg")
+done
+exec docker exec -i "$DRILL_DB" pg_restore -U postgres "${args[@]}"
+SCRIPT
+play restore --check -e "$preserve" -e "$ext"
+play restore -e "$confirm" -e "$preserve" -e "$ext"
+[[ $(sql -d restored_db -c 'SELECT * FROM probe') == 42 ]]
+[[ $(sql -d restored_db -c "SELECT obj_description(oid,'pg_extension') FROM pg_extension WHERE extname='pg_stat_statements'") == keep-me ]]
+echo 'Administrator-managed extension preserved'

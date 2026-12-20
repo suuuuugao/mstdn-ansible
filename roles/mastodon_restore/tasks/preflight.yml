@@ -51,3 +51,23 @@
     - "{{ mastodon_restore_systemd_dir }}"
   register: mastodon_restore_directory
   failed_when: not (mastodon_restore_directory.stat.isdir | default(false))
+
+- name: Require pg_stat_statements in both the backup and destination before preserving it
+  ansible.builtin.shell:
+    chdir: "{{ mastodon_restore_src }}"
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      db_user={{ mastodon_restore_db_user | quote }}
+      if [[ $(id -un) != "$db_user" ]]; then
+        set -- runuser -u "$db_user" --
+      fi
+      pg_restore --list < database.dump |
+        grep -E '^[0-9]+; [0-9]+ [0-9]+ EXTENSION - pg_stat_statements[[:space:]]*$' >/dev/null
+      "$@" psql -XAtw -v ON_ERROR_STOP=1 -d {{ mastodon_restore_target_db | quote }} \
+        -c "SELECT extname FROM pg_catalog.pg_extension WHERE extname = 'pg_stat_statements'" |
+        grep -Fx pg_stat_statements >/dev/null
+  become: true
+  check_mode: false
+  changed_when: false
+  when: mastodon_restore_preserve_pg_stat_statements | bool
