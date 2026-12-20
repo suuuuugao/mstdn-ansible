@@ -20,7 +20,7 @@
   become: true
   no_log: true
   diff: false
-  notify: Restart Mastodon services
+  notify: "mastodon_service_handlers : Restart Mastodon services"
   when: not mastodon_app_config_file.stat.exists
 
 - name: Update only the managed settings and preserve keys and local additions
@@ -32,5 +32,5 @@
   become: true
   no_log: true
   diff: false
-  notify: Restart Mastodon services
+  notify: "mastodon_service_handlers : Restart Mastodon services"
   when: mastodon_app_config_file.stat.exists and mastodon_app_config_managed

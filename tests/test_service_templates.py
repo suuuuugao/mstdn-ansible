@@ -52,3 +52,16 @@ class ServiceTemplates(unittest.TestCase):
                 output = self.render(False, mastodon_manage_nginx=True, **settings)
                 self.assertIn("Validate the loopback nginx site", output)
                 self.assertNotIn("Install the configuration validator", output)
+
+    def test_shared_restart_order(self):
+        import yaml
+
+        for role in ('config', 'systemd'):
+            meta = ROOT / f'roles/mastodon_app_{role}/meta/main.yml'
+            self.assertIn({'role': 'mastodon_service_handlers'}, yaml.safe_load(meta.read_text())['dependencies'])
+        handlers = ROOT / 'roles/mastodon_service_handlers/handlers/main.yml'
+        self.assertEqual([task['name'] for task in yaml.safe_load(handlers.read_text())],
+                         ['Reload systemd daemon', 'Restart Mastodon services'])
+        definitions = [p for p in ROOT.glob('roles/*/handlers/main.yml')
+                       if '- name: Restart Mastodon services' in p.read_text()]
+        self.assertEqual(definitions, [handlers])

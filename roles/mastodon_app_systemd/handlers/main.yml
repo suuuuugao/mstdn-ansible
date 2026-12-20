@@ -1,21 +1,4 @@
 ---
-- name: Reload systemd daemon
-  ansible.builtin.systemd:
-    daemon_reload: true
-  become: true
-  when: not ansible_check_mode
-  listen: "Reload systemd daemon"
-
-- name: Restart Mastodon services
-  ansible.builtin.systemd:
-    name: "{{ item }}"
-    state: restarted
-  loop: "{{ mastodon_app_services }}"
-  become: true
-  when: not ansible_check_mode
-  register: mastodon_app_systemd_restart
-  failed_when: mastodon_app_systemd_restart is failed and not (mastodon_ignore_restart_failure | bool)
-
 - name: Check the complete nginx configuration
   ansible.builtin.command: nginx -t
   become: true

@@ -55,8 +55,8 @@
   loop: "{{ mastodon_app_systemd_units }}"
   when: mastodon_manage_systemd | bool
   notify:
-    - Reload systemd daemon
-    - Restart Mastodon services
+    - "mastodon_service_handlers : Reload systemd daemon"
+    - "mastodon_service_handlers : Restart Mastodon services"
 
 - name: Render and validate the local nginx reverse proxy
   ansible.builtin.template:

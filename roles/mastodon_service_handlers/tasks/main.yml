@@ -1,0 +1,3 @@
+---
+# Only register the common handlers when loaded as a role dependency.
+[]
