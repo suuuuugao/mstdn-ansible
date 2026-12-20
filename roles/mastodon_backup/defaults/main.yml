@@ -6,3 +6,6 @@ mastodon_backup_timestamp: "{{ ansible_date_time.iso8601_basic_short }}"
 mastodon_backup_app_path: "{{ mastodon_app_path | default('/home/mastodon/live') }}"
 mastodon_backup_nginx_conf_dir: "/etc/nginx/sites-available"
 mastodon_backup_systemd_dir: "/etc/systemd/system"
+# null retains the historical selection. Explicit selections must not be empty.
+mastodon_backup_nginx_files: null
+mastodon_backup_systemd_files: null

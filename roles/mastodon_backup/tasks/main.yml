@@ -8,6 +8,32 @@
       - mastodon_backup_dir != "/"
     fail_msg: Invalid backup path or database name
 
+- name: Check the selected configuration file names
+  ansible.builtin.assert:
+    that:
+      - mastodon_backup_nginx_conf_dir is abs and mastodon_backup_nginx_conf_dir != '/'
+      - mastodon_backup_systemd_dir is abs and mastodon_backup_systemd_dir != '/'
+      - >-
+        mastodon_backup_nginx_files is none or
+        (mastodon_backup_nginx_files | type_debug == 'list' and mastodon_backup_nginx_files | length > 0 and
+         mastodon_backup_nginx_files | reject('match', '^[a-zA-Z0-9][a-zA-Z0-9_.-]*$') | list | length == 0)
+      - >-
+        mastodon_backup_systemd_files is none or
+        (mastodon_backup_systemd_files | type_debug == 'list' and mastodon_backup_systemd_files | length > 0 and
+         mastodon_backup_systemd_files | reject('match', '^[a-zA-Z0-9][a-zA-Z0-9@_.-]*[.]service$') | list | length == 0)
+
+- name: Require selected regular files before reserving a backup
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+    get_mime: false
+  become: true
+  register: mastodon_backup_selected
+  failed_when: not (mastodon_backup_selected.stat.isreg | default(false))
+  loop: >-
+    {{ ([mastodon_backup_nginx_conf_dir] | product(mastodon_backup_nginx_files or []) | map('join', '/') | list)
+       + ([mastodon_backup_systemd_dir] | product(mastodon_backup_systemd_files or []) | map('join', '/') | list) }}
+
 - name: Create a private snapshot and publish checksums last
   become: true
   when: not ansible_check_mode
@@ -60,9 +86,11 @@
           test -d "$app/public/system"
           install -m 0600 "$app/.env.production" .env.production
           tar -czf public_system.tar.gz -C "$app/public/system" .
-          tar -czf nginx_sites_available.tar.gz -C {{ mastodon_backup_nginx_conf_dir | quote }} .
+          tar -czf nginx_sites_available.tar.gz -C {{ mastodon_backup_nginx_conf_dir | quote }} -- \
+            {{ (mastodon_backup_nginx_files or ['.']) | map('quote') | join(' ') }}
           units="$PWD/systemd_units.tar.gz"
-          (cd {{ mastodon_backup_systemd_dir | quote }} && tar -czf "$units" -- mastodon-*.service)
+          (cd {{ mastodon_backup_systemd_dir | quote }} && tar -czf "$units" -- \
+            {{ mastodon_backup_systemd_files | map('quote') | join(' ') if mastodon_backup_systemd_files else 'mastodon-*.service' }})
           sha256sum database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz > .checksums
           mv .checksums SHA256SUMS
       changed_when: true
