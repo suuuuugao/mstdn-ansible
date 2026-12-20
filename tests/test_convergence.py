@@ -55,6 +55,9 @@ test "$(stat -c %a "$3")" = 600
 test "$(stat -c %a "$7")" = 600
 test "$(cat "$7")" = "private-$5"
 grep -q "private-$5" "$3"
+grep -q 'mastodon_app_version: v4.7.2' "$3"
+grep -q 'mastodon_ruby_version: 4.0.6' "$3"
+grep -q 'mastodon_node_version: 24.22.2' "$3"
 echo "$3" >> "$TMPDIR/paths"
 echo "private-$5"
 sleep 0.1
@@ -111,6 +114,6 @@ esac
                                      ACTUAL='ubuntu:' + ('20.04' if status == 'wrong' else version)),
                             cwd=ROOT, capture_output=True, text=True, timeout=10)
                         self.assertEqual(result.returncode == 0, status == 'ok', result.stderr)
-                        self.assertIn('image info ubuntu:' + version, calls.read_text())
+                        self.assertIn('image info images:ubuntu/' + version + '/cloud', calls.read_text())
                         self.assertEqual('/etc/gai.conf' in calls.read_text(), status == 'ok')
                         self.assertEqual(output.read_text(), '' if status in ('missing', 'launch') else f'name={host}\n')

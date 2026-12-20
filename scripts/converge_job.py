@@ -27,6 +27,9 @@ def run(host):
         ansible_connection='community.general.incus', ansible_incus_remote='local',
         ansible_incus_project='mstdn-ci', ansible_user='root', ansible_pipelining=False,
         ansible_become_flags='', ansible_become_method='su',
+        # The temporary inventory has no group_vars adjacent to it.
+        mastodon_app_version='v4.7.2', mastodon_ruby_version='4.0.6', mastodon_node_version='24.22.2',
+        mastodon_db_user_password='{{ mastodon_pg_password }}',
         mastodon_app_local_domain='mstdn-ci.example.com', mastodon_redis_hostname='localhost',
         mastodon_redis_port=6379, mastodon_pg_hostname='/var/run/postgresql',
         mastodon_pg_username='mastodon', mastodon_pg_name='mastodon_production',

@@ -6,7 +6,7 @@ instance=${2:?Instance name}
 case "$version" in 22.04|24.04|26.04) ;; *) exit 2 ;; esac
 [[ $instance =~ ^mstdn-ci-${version/./}-[0-9]+-[0-9]+$ ]] || exit 2
 : "${GITHUB_OUTPUT:?Specify a file for the created instance}"
-image=ubuntu:$version
+image=images:ubuntu/$version/cloud
 incus image info "$image" --project mstdn-ci >/dev/null
 incus launch "$image" "$instance" --project mstdn-ci
 echo "name=$instance" >> "$GITHUB_OUTPUT"
@@ -14,5 +14,5 @@ guest=(incus exec "$instance" --project mstdn-ci --)
 "${guest[@]}" cloud-init status --wait
 detected=$("${guest[@]}" sh -ec '. /etc/os-release; echo "$ID:$VERSION_ID"')
 echo "Requested $image, detected $detected in $instance"
-[[ $detected == "$image" ]] || exit 1
+[[ $detected == "ubuntu:$version" ]] || exit 1
 "${guest[@]}" sh -ec 'printf "precedence ::ffff:0:0/96  100\n" > /etc/gai.conf'

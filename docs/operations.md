@@ -96,7 +96,12 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 2 回目に変更が残っていればジョブは失敗します。GitHub Actions の実行ホストと
 [別 VM での更新・復元試験](../lab/native/README.md)の結果は、この検査の代用にはなりません。
 
-同じ Incus プロジェクト `mstdn-ci` と `ubuntu:` リモートを設定した検証専用ホストで、
+検証用インベントリはリポジトリ外に作るため、対象版を `scripts/converge_job.py` に明示します。
+Mastodon 4.7.2、Ruby 4.0.6、Node.js 24.22.2 を使用します。
+管理ホストには Ansible の community.postgresql と community.general の両方が必要です。
+`images:ubuntu/<版>/cloud` からゲストを起動し、DB の初期化や投稿の試験は別の VM で行います。
+
+同じ Incus プロジェクト `mstdn-ci` と `images:` リモートを設定した検証専用ホストで、
 リポジトリ直下から次を実行できます。CI 用の一時的な認証情報は
 [ジョブの環境変数](../.gitea/workflows/convergence.yml)と同じ名前で事前に渡します。
 初回と 2 回目のどちらで失敗したか、対象名と合わせて表示します。秘密を含み得る生のログは出力しません。
