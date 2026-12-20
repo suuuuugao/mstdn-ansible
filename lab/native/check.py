@@ -55,7 +55,8 @@ class Assets(HTMLParser):
         self.checked.add(path)
 
 
-require(out("hostname") == "mastodon-jammy" and home == Path("/home/mastodon"), "Not the lab")
+subprocess.run(["/usr/local/bin/lab-verify-guest"], check=True)
+require(home == Path("/home/mastodon"), "Not the lab")
 instance = json.loads(get("/api/v2/instance"))
 require(instance["version"] == target and instance["domain"] == "mastodon.test", "Wrong instance")
 for path in ("/health", "/api/v1/streaming/health"):

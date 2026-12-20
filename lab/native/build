@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+/usr/local/bin/lab-verify-guest
 umask 022
-[[ "$(id -un)" == mastodon && "$(hostname)" == mastodon-jammy && "$HOME" == /home/mastodon ]]
+[[ "$(id -un)" == mastodon && "$HOME" == /home/mastodon ]]
 version=$1
 case "$version" in
   4.7.2|4.7.10|5.0.4) ;;
