@@ -20,7 +20,7 @@ class InitialSetup(unittest.TestCase):
             bundle.write_text("""#!/bin/sh
 echo "$*" >> calls
 case "$*" in
-  *runner*) test "$EXPECTED_DB" = example && test ! -f reject ;;
+  *runner*|*'ruby -'*) test "$EXPECTED_DB" = example && test ! -f reject ;;
   *assets:precompile*) exit 1 ;;
 esac
 """)
@@ -52,3 +52,40 @@ esac
             self.assertNotIn('Install validated service definitions', run(2))
             self.assertIn('assets:precompile', calls.read_text())
             self.assertFalse((root / '.git/mastodon-assets-ready').exists())
+
+            settings.update(mastodon_app_low_memory_assets=True, mastodon_app_version='v5.0.4',
+                            mastodon_app_services=['mastodon-web'], mastodon_app_build_services=[])
+            output = run(2)
+            self.assertIn('Require the actual application units', output)
+            self.assertNotIn('Install the Mastodon 5.0.4 compiler', output)
+            self.assertFalse((root / '.git/mastodon-assets-ready').exists())
+
+    def test_unit_guard_distinguishes_initial_build_from_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            program = root / 'systemctl'
+            program.write_text("""#!/bin/sh
+echo "LoadState=$LOAD"
+echo "ActiveState=$ACTIVE"
+""")
+            program.chmod(0o700)
+            play = root / 'check.yml'
+            play.write_text(f"""---
+- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.import_tasks: {ROOT}/roles/mastodon_app_packages/tasks/check_build.yml
+""")
+            for initial, load, active, expected in (
+                    (False, 'not-found', 'inactive', False), (True, 'not-found', 'active', False),
+                    (True, 'loaded', 'active', False), (True, 'masked', 'inactive', False),
+                    (True, 'not-found', 'inactive', True), (False, 'loaded', 'inactive', True)):
+                with self.subTest(initial=initial, load=load, active=active):
+                    settings = dict(mastodon_app_version='v5.0.4', mastodon_app_build_services=['mastodon-web'],
+                                    mastodon_app_packages_initial_build=initial)
+                    result = subprocess.run(
+                        ['ansible-playbook', '-i', 'localhost,', '-c', 'local', play, '-e', json.dumps(settings)],
+                        cwd=ROOT, capture_output=True, text=True, timeout=30,
+                        env=dict(os.environ, LOAD=load, ACTIVE=active, PATH=tmp + ':' + os.environ['PATH']))
+                    self.assertIn('Require inactive units', result.stdout)
+                    self.assertEqual('Verify the memory allocator' in result.stdout, expected, result.stdout)

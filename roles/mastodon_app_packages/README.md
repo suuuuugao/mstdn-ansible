@@ -40,3 +40,8 @@ nginx の設定と PostgreSQL のスキーマは変更しません。
 - `mastodon_app_low_memory_assets` の既定は `false` です。有効にすると
   [5.0.4 専用ビルド](../../docs/final-check.md) を毎回実行します。
   `mastodon_app_version`、停止済みの `mastodon_app_build_services`、jemalloc が必要です。
+
+初回の `prepare.yml` ではアセット生成を保留します。`initialize.yml` の
+`activate` で 5.0.4 用の低メモリビルドを指定した場合のみ、停止中で定義が
+未配置のユニットを許可します。アプリとビルド対象のユニット一覧を一致させてください。
+完了マーカーのある初回起動処理を再実行してもアセット生成は繰り返しません。
