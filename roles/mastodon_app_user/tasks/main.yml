@@ -1,3 +1,6 @@
 ---
-- name: Include task
-  ansible.builtin.include_tasks: add-app-user.yml
+- name: Check account identity before changing the host
+  ansible.builtin.import_tasks: identity.yml
+
+- name: Configure the application account
+  ansible.builtin.import_tasks: add-app-user.yml

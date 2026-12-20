@@ -1,12 +1,34 @@
 ---
-- name: Add the user 'mastodon' with a specific uid and a primary group of 'admin'
+- name: Validate the optional password input
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_user_password | default('', true) | length == 0 or mastodon_app_user_password_hash | length == 0
+      - mastodon_app_user_password_hash | length == 0 or mastodon_app_user_password_hash is match('^[$](6|y)[$].+[$].+$')
+  no_log: true
+
+- name: Hash the initial password only for a new account
+  ansible.builtin.command:
+    argv: [openssl, passwd, '-6', '-stdin']
+    stdin: "{{ mastodon_app_user_password }}"
+  register: mastodon_app_user_initial
+  no_log: true
+  changed_when: false
+  when:
+    - mastodon_app_user_lookup.results[0].rc == 2
+    - mastodon_app_user_password | default('', true) | length > 0
+    - not ansible_check_mode
+
+- name: Ensure the requested application account exists
   ansible.builtin.user:
     name: "{{ mastodon_app_user_name }}"
     shell: /bin/bash
     state: present
-    uid: 2000
+    uid: "{{ mastodon_app_user_uid }}"
+    password: "{{ mastodon_app_user_password_hash or mastodon_app_user_initial.stdout | default(omit) }}"
+    update_password: "{{ 'always' if mastodon_app_user_password_hash | length else 'on_create' }}"
     home: "{{ mastodon_app_home }}"
     create_home: true
+  no_log: true
 
 - name: Set home directory permissions
   ansible.builtin.file:
@@ -15,17 +37,6 @@
     owner: "{{ mastodon_app_user_name }}"
     group: "{{ mastodon_app_user_name }}"
     mode: '0755'
-
-- name: Set user password
-  no_log: true
-  ansible.builtin.user:
-    name: "{{ mastodon_app_user_name }}"
-    password: "{{ mastodon_app_user_password | password_hash('sha512') }}"
-    state: present
-  when:
-    - mastodon_app_user_password is defined
-    - mastodon_app_user_password is not none
-    - mastodon_app_user_password | length > 0
 
 - name: Set administrative privileges
   ansible.builtin.user:

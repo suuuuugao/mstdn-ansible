@@ -2,7 +2,7 @@ mastodon_app_user
 =================
 
 Mastodon アプリを実行する OS ユーザ (`mastodon`) を作成する。
-UID 2000 でホームディレクトリを作成し、オプションでパスワードの設定と sudo グループへの追加を行う。
+既定の UID 2000 でホームディレクトリを作成し、オプションでパスワードの設定と sudo グループへの追加を行う。
 
 対応 OS
 -------
@@ -19,7 +19,9 @@ UID 2000 でホームディレクトリを作成し、オプションでパス�
 |--------|-------------|------|
 | `mastodon_app_user_name` | `mastodon` | 作成する OS ユーザ名 |
 | `mastodon_app_home` | `/home/{{ mastodon_app_user_name }}` | ホームディレクトリ |
-| `mastodon_app_user_password` | 未指定 | 指定時のみパスワードを設定 |
+| `mastodon_app_user_uid` | 2000 | UID が既存ユーザーと一致しない場合は停止 |
+| `mastodon_app_user_password` | 未指定 | 新規作成時だけ対象ホストの openssl で処理 |
+| `mastodon_app_user_password_hash` | 未指定 | 明示的に設定・変更する場合は固定の SHA-512 crypt または yescrypt ハッシュを Vault で指定 |
 | `mastodon_app_user_is_admin` | `false` | `true` にすると `sudo` グループに追加 |
 
 生成ファイル・ディレクトリ
@@ -38,9 +40,9 @@ systemd / nginx / postgresql への影響
 ------------------------
 
 - **add-app-user.yml**:
-  - `user` モジュール: UID 2000、シェル、ホームを確認し、差異があれば変更する。
+  - `user` モジュール: 事前に名前と UID を照合し、別アカウントとの衝突や UID の変更を拒否する。
   - `file` モジュール: ホームディレクトリのパーミッション確認は常に実行され、差異があれば `changed`。
-  - パスワード設定タスク: `mastodon_app_user_password` が定義かつ空でない場合のみ実行。ハッシュのソルトが毎回変わるため変更扱いになる。
+  - 以前は毎回パスワードを再設定していた。既存アカウントの変更には平文の指定を外して固定ハッシュを指定する。同じハッシュの再適用では変更しない。両方未指定なら現在の認証設定を維持する。
   - sudo グループタスク: `mastodon_app_user_is_admin: true` の場合のみ実行。
 
 使用 tags
@@ -51,7 +53,7 @@ systemd / nginx / postgresql への影響
 Requirements
 ------------
 
-なし (他ロールへの依存なし)。
+新規アカウントに平文の初期パスワードを指定する場合、対象ホストに openssl が必要。操作端末の passlib は不要。
 
 Example Playbook
 ----------------
