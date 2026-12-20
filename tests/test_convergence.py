@@ -79,3 +79,38 @@ exit "$STATUS"
             self.assertEqual(len(paths), 2)
             for name in paths:
                 self.assertFalse(Path(name).parent.exists())
+
+    def test_ubuntu_matrix(self):
+        matrix = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['strategy']['matrix']['include']
+        self.assertEqual([row['version'] for row in matrix], ['22.04', '24.04', '26.04'])
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / 'incus'
+            fake.write_text("""#!/bin/bash
+set -eu
+echo "$*" >> "$CALLS"
+case "$*" in
+  "image info "*) test "$STATUS" != missing ;;
+  "launch "*) test "$STATUS" != launch ;;
+  *"cloud-init status"*) test "$STATUS" != cloud ;;
+  *"/etc/os-release"*) echo "$ACTUAL" ;;
+esac
+""")
+            fake.chmod(0o700)
+            output, calls = Path(tmp) / 'output', Path(tmp) / 'calls'
+            for row in matrix:
+                version = row['version']
+                host = f"mstdn-ci-{row['os']}-123-1"
+                for status in ('ok', 'missing', 'launch', 'cloud', 'wrong'):
+                    with self.subTest(version=version, status=status):
+                        output.write_text('')
+                        calls.write_text('')
+                        result = subprocess.run(
+                            ['scripts/launch-convergence', version, host],
+                            env=dict(os.environ, PATH=tmp + ':' + os.environ['PATH'],
+                                     STATUS=status, GITHUB_OUTPUT=str(output), CALLS=str(calls),
+                                     ACTUAL='ubuntu:' + ('20.04' if status == 'wrong' else version)),
+                            cwd=ROOT, capture_output=True, text=True, timeout=10)
+                        self.assertEqual(result.returncode == 0, status == 'ok', result.stderr)
+                        self.assertIn('image info ubuntu:' + version, calls.read_text())
+                        self.assertEqual('/etc/gai.conf' in calls.read_text(), status == 'ok')
+                        self.assertEqual(output.read_text(), '' if status in ('missing', 'launch') else f'name={host}\n')
