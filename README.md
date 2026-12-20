@@ -30,7 +30,22 @@ python3 -m pip install -r requirements-ci.txt
 ansible-galaxy collection install -r requirements.yml
 ```
 
-The target is an Ubuntu 22.04 or 24.04 host with Python 3, systemd and an SSH account. Installation, upgrades, backups and restores use sudo. Add `--ask-become-pass` if sudo requires a password.
+Use an Ubuntu host with Python 3, systemd and an SSH account. Installation, upgrades, backups and restores use sudo. Add `--ask-become-pass` if sudo requires a password.
+
+### Ubuntu coverage
+
+| Ubuntu | New 4.7.2 | New 5.0.4 | 4.7.2 → 4.7.10 | 4.7.10 → 5.0.4 | Restore | Reboot and repeat |
+|---|---|---|---|---|---|---|
+| [22.04](docs/final-check.md) | Lab | Untested | Lab | Conditional | Lab | Lab |
+| [24.04](docs/ubuntu-validation.md) | Conditional | Conditional | Conditional | Conditional | Conditional | Verified |
+| [26.04](docs/ubuntu-validation.md) | Conditional | Conditional | Conditional | Conditional | Conditional | Verified |
+
+“Lab” covers the [dedicated VM workflow](lab/native/README.md). “Conditional” covers the
+[documented 2 GiB setup](docs/ubuntu-validation.md) with preinstalled runtimes and media tools.
+For 5.0.4, use the low-memory build. Restoring an administrator-owned database extension
+requires [an explicit setting](roles/mastodon_restore/README.md). Untested configurations
+have no compatibility verdict. [Upgrading Ubuntu itself](https://github.com/suuuuugao/mstdn-ansible/issues/72)
+requires a separate rehearsal.
 
 ### Create an inventory
 
@@ -170,7 +185,7 @@ The original [mastodon_setup.yml](mastodon_setup.yml) entry point imports the sa
 ## Testing and development
 
 - Use [staging.yml](playbooks/staging.yml) to rehearse on an isolated copy. Review the [dedicated inventory and prerequisites](docs/upgrade.md#検証機での更新リハーサル) first.
-- The [Ubuntu 22.04, 2 GiB KVM lab](lab/native/README.md) and [Docker lab](lab/README.md) cover 4.7.2 → 4.7.10 → 5.0.4.
+- The [Ubuntu 22.04, 24.04 and 26.04 KVM lab](lab/native/README.md) and [Docker lab](lab/README.md) cover 4.7.2 → 4.7.10 → 5.0.4.
 - The [verification report](docs/final-check.md) covers the 4.7.10 → 5.0.4 upgrade with `update.yml`, including database migrations, posts, media and repeat runs.
 - See the [variable migration table and local CI instructions](docs/operations.md) for lint, syntax checks, role tests and restore drills.
 

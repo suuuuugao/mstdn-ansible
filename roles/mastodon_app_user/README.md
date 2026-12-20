@@ -9,6 +9,7 @@ Mastodon アプリを実行する OS ユーザ (`mastodon`) を作成する。
 
 - Ubuntu 22.04 LTS
 - Ubuntu 24.04 LTS
+- Ubuntu 26.04 LTS（[検証条件](../../docs/ubuntu-validation.md)）
 
 (Incus システムコンテナ経由で Ansible 管理)
 

@@ -1,6 +1,6 @@
 # mastodon_app_systemd
 
-Ubuntu 22.04 / 24.04 の初回構築用です。Web、Sidekiq、Streaming の
+[Ubuntu 22.04 / 24.04 / 26.04 の検証範囲](../../docs/ubuntu-validation.md)を確認してください。初回構築で Web、Sidekiq、Streaming の
 [systemd ユニット](templates/mastodon.service.j2) と、任意で [nginx のリバースプロキシ](templates/nginx.conf.j2)
 を作成します。既存インスタンスの更新には [update.yml](../../playbooks/update.yml) を使ってください。
 
