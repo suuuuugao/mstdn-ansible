@@ -1,7 +1,8 @@
 # 運用ロールと設定の移行
 
-[改善ロードマップ #13](https://github.com/suuuuugao/mstdn-ansible/issues/13) で残っていた
-3 件の変更点と検証方法をまとめます。
+[改善ロードマップ #13](https://github.com/suuuuugao/mstdn-ansible/issues/13) の変更点と検証方法をまとめます。
+
+初回構築のサービス設定は [systemd と nginx](../roles/mastodon_app_systemd/README.md)、既存インスタンスの更新は [再起動と DB 移行の手順](upgrade.md) を確認してください。
 
 ## [#5](https://github.com/suuuuugao/mstdn-ansible/issues/5) ロールの部分実行
 
@@ -11,6 +12,7 @@
 |---|---|---|
 | [anyenv](../roles/mastodon_app_anyenv/README.md) | `anyenv` | `verify_anyenv` |
 | [依存パッケージ](../roles/mastodon_app_packages/README.md) | `mastodon_packages` | `mastodon_packages_verify` |
+| [サービス設定](../roles/mastodon_app_systemd/README.md) | `mastodon_services` | `mastodon_services --check --diff` |
 | [環境設定](../roles/mastodon_app_config/README.md) | `config` | `config_validate` |
 
 既存の `.env.production` に管理マーカーがなければ内容を保持します。

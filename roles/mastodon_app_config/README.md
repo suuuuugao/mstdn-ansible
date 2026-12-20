@@ -4,7 +4,18 @@
 `0600` で管理します。設定一覧は [defaults](defaults/main.yml) と
 [Vault の対応表](../../docs/vault-usage.md) を参照してください。
 
-## 動作
+## 対応 OS と必要変数
+
+対象は Ubuntu 22.04 / 24.04 です。新規構築時にはドメインと接続先を確認します。
+検索・SMTP・S3 は任意で、有効化する機能に応じてホストやバケットを指定します。
+
+## 生成ファイル・ディレクトリとサービスへの影響
+
+管理対象は `{{ mastodon_app_path }}/.env.production` です。
+ファイル内容の変更は systemd のアプリ再起動を通知します。nginx の設定、
+PostgreSQL のユーザー作成や DB 移行は扱いません。
+
+## 使用 tags と再実行時の挙動
 
 - `--tags config_validate` でファイルの種類、管理範囲、ドメイン、Redis、
   PostgreSQL、検索、メール、ストレージの設定を確認できます。

@@ -2,6 +2,12 @@
 
 ## 未リリース
 
+### 運用ロードマップの残件
+
+- #7 で systemd の 3 種類のユニットと任意の nginx 設定をテンプレート化。旧 `mastodon_sys_copyfiles` の利用者は[移行方法](roles/mastodon_app_systemd/README.md)を参照。
+- #8 で初回構築の入口を共通化。既存環境の更新に DB 移行、再起動、稼働確認、失敗後の再実行を追加。設定の再配布を分離。
+- #11 でロールの対応 OS、管理ファイル、変数、再実行時の影響を明記。[4.7.10 → 5.0.4 の検証結果](docs/final-check.md)を追加。
+
 ### 運用ロールの整理と CI
 
 - GitHub Actions の `actions/checkout` を v4 から v7 に更新し、Node.js 24 で実行。

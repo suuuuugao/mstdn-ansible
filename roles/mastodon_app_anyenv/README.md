@@ -3,7 +3,9 @@
 Ubuntu のアプリ用ユーザーに anyenv、rbenv、nodenv を導入します。先に
 `mastodon_app_repository` で対象リリースを取得してください。
 
-## 設定
+## 対応 OS と必要変数
+
+対象は Ubuntu 22.04 / 24.04 です。版とパスには既定値があり、リリースごとの調整が必要です。
 
 [ロールの既定値](defaults/main.yml) と [インベントリの設定](../../group_vars/all/main.yml)
 を参照してください。アプリのユーザーは `mastodon_app_user_name`、ソースは
@@ -15,7 +17,13 @@ Ubuntu のアプリ用ユーザーに anyenv、rbenv、nodenv を導入します
 - Bundler は `Gemfile.lock`、Yarn は `package.json` の指定に従います。
   バージョンの確認に失敗した場合、ソースを書き換えずに停止します。
 
-## 実行と再実行
+## 生成ファイル・ディレクトリとサービスへの影響
+
+anyenv 配下の `envs/rbenv`、`envs/nodenv`、各マネージャの `versions` と `shims`、
+ユーザーの `~/.config/anyenv/anyenv-install`、シェル初期化ファイルを管理します。
+systemd、nginx、PostgreSQL の設定や起動状態は変更しません。
+
+## 使用 tags と再実行時の挙動
 
 `--tags anyenv` で全工程を実行します。部分実行には各工程の前提が必要です。
 

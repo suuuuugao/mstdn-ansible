@@ -37,7 +37,7 @@ systemd / nginx / postgresql への影響
 再実行時の挙動 (冪等性)
 ------------------------
 
-- **mastodon-repository.yml**: 事前チェックで `mastodon` OS ユーザの存在を確認する (`check_mode: true`)。
+- **mastodon-repository.yml**: 通常実行時に `getent` でアプリ用 OS ユーザーの存在を確認する。
   `git` モジュールは毎回 `git fetch` を実行し、指定 `version` が既にチェックアウト済みなら `ok`、
   差異があれば `changed` を返す。
 
@@ -50,7 +50,7 @@ Requirements
 ------------
 
 - `mastodon_app_user` ロールで `mastodon` OS ユーザが作成済みであること。
-- ターゲットホストからインターネット (github.com) へのアクセスが可能であること。
+- 対象ホストから指定した Git リポジトリにアクセスできること。
 
 Example Playbook
 ----------------
