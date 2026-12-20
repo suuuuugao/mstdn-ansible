@@ -5,4 +5,4 @@ mastodon_app_user_name: mastodon
 mastodon_app_shell_profile: /home/mastodon/.bash_profile
 # pinned versions — change these when upgrading
 mastodon_node_version: "22.11.0"
-mastodon_ruby_version: "3.3.4"
+mastodon_ruby_version: "3.3.5"

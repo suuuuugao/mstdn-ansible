@@ -1,0 +1,7 @@
+---
+- name: Require an Elasticsearch host and port when enabled
+  ansible.builtin.assert:
+    that:
+      - mastodon_es_hostname | length > 0
+      - 1 <= mastodon_es_port | int <= 65535
+  when: mastodon_app_config_managed and mastodon_es_enabled | bool

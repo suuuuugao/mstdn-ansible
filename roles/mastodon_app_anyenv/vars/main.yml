@@ -1,2 +1,15 @@
 ---
-# vars file for mastodon-app-anyenv
+mastodon_app_anyenv_rbenv: "{{ mastodon_app_anyenv_path }}/envs/rbenv"
+mastodon_app_anyenv_nodenv: "{{ mastodon_app_anyenv_path }}/envs/nodenv"
+mastodon_app_anyenv_ruby_bin: "{{ mastodon_app_anyenv_rbenv }}/versions/{{ mastodon_ruby_version }}/bin"
+mastodon_app_anyenv_node_bin: "{{ mastodon_app_anyenv_nodenv }}/versions/{{ mastodon_node_version }}/bin"
+mastodon_app_anyenv_environment:
+  ANYENV_ROOT: "{{ mastodon_app_anyenv_path }}"
+  RBENV_ROOT: "{{ mastodon_app_anyenv_rbenv }}"
+  NODENV_ROOT: "{{ mastodon_app_anyenv_nodenv }}"
+  PATH: "{{ mastodon_app_anyenv_rbenv }}/shims:{{ mastodon_app_anyenv_nodenv }}/shims:/usr/local/bin:/usr/bin:/bin"
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+mastodon_app_anyenv_bundler_version: >-
+  {{ (mastodon_app_anyenv_lock.content | b64decode).split('BUNDLED WITH') | last | trim }}
+mastodon_app_anyenv_yarn_version: >-
+  {{ (mastodon_app_anyenv_package.content | b64decode | from_json).packageManager.split('+')[0].split('@') | last }}

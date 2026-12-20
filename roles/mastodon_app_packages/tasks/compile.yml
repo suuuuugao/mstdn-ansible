@@ -1,6 +1,6 @@
 ---
 - name: Check release, service state and allocator
-  ansible.builtin.include_tasks: check_build.yml
+  ansible.builtin.import_tasks: check_build.yml
 
 - name: Install the Mastodon 5.0.4 compiler
   ansible.builtin.copy:

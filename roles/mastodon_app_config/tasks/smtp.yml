@@ -1,0 +1,7 @@
+---
+- name: Check the SMTP port and sender when mail delivery is configured
+  ansible.builtin.assert:
+    that:
+      - 1 <= mastodon_smtp_port | int <= 65535
+      - mastodon_smtp_from_address | length > 0
+  when: mastodon_app_config_managed and mastodon_smtp_server | length > 0

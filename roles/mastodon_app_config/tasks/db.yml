@@ -1,0 +1,9 @@
+---
+- name: Require the PostgreSQL connection settings
+  ansible.builtin.assert:
+    that:
+      - mastodon_pg_hostname | length > 0
+      - mastodon_pg_username | length > 0
+      - mastodon_pg_name | length > 0
+      - 1 <= mastodon_pg_port | int <= 65535
+  when: mastodon_app_config_managed

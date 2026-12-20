@@ -1,0 +1,25 @@
+---
+- name: Resolve installed gems against Gemfile.lock
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_packages_environment }}"
+  when: not ansible_check_mode
+  block:
+    - name: Check for missing gems without updating the lockfile
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_rbenv_root }}/shims/bundle", check, --dry-run]
+        chdir: "{{ mastodon_app_path }}"
+      register: mastodon_app_packages_check
+      changed_when: false
+      failed_when: mastodon_app_packages_check.rc not in [0, 1]
+
+    - name: Install missing gems
+      ansible.builtin.command:
+        argv:
+          - "{{ mastodon_app_rbenv_root }}/shims/bundle"
+          - install
+          - --jobs
+          - "{{ mastodon_app_bundle_jobs | string }}"
+        chdir: "{{ mastodon_app_path }}"
+      changed_when: true
+      when: mastodon_app_packages_check.rc == 1

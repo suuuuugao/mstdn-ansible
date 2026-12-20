@@ -1,0 +1,46 @@
+---
+- name: Install the runtime build dependencies
+  ansible.builtin.apt:
+    name:
+      - git
+      - libatomic1
+      - build-essential
+      - zlib1g-dev
+      - libssl-dev
+      - libffi-dev
+      - libyaml-dev
+      - libjemalloc-dev
+    cache_valid_time: 3600
+    state: present
+  become: true
+
+- name: Prepare anyenv for the application user
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  block:
+    - name: Install anyenv and its installation definitions once
+      ansible.builtin.git:
+        repo: "{{ item.repo }}"
+        dest: "{{ item.dest }}"
+        update: false
+        version: HEAD # noqa: latest[git]
+      loop:
+        - repo: https://github.com/anyenv/anyenv.git
+          dest: "{{ mastodon_app_anyenv_path }}"
+        - repo: https://github.com/anyenv/anyenv-install.git
+          dest: ~/.config/anyenv/anyenv-install
+      register: mastodon_app_anyenv_checkout
+      retries: 3
+      delay: 10
+      until: mastodon_app_anyenv_checkout is succeeded
+
+    - name: Initialize anyenv in the user's shell profile
+      ansible.builtin.blockinfile:
+        path: "{{ mastodon_app_shell_profile }}"
+        marker: "# {mark} Ansible Mastodon anyenv"
+        block: |
+          export ANYENV_ROOT={{ mastodon_app_anyenv_path | quote }}
+          export PATH="$ANYENV_ROOT/bin:$PATH"
+          eval "$(anyenv init -)"
+        create: true
+        mode: "0600"

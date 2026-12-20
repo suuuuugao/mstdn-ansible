@@ -1,0 +1,29 @@
+---
+- name: Install the requested Ruby toolchain
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_anyenv_environment }}"
+  block:
+    - name: Install rbenv and ruby-build
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_path }}/bin/anyenv", install, -s, rbenv]
+        creates: "{{ mastodon_app_anyenv_rbenv }}/bin/rbenv"
+      register: mastodon_app_anyenv_rbenv_install
+      retries: 3
+      delay: 10
+      until: mastodon_app_anyenv_rbenv_install is succeeded
+
+    - name: Check the ruby-build plugin before installing a runtime
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_anyenv_rbenv }}/plugins/ruby-build"
+        follow: true
+      register: mastodon_app_anyenv_rbenv_plugin
+      failed_when: not (mastodon_app_anyenv_rbenv_plugin.stat.isdir | default(false))
+      when: not ansible_check_mode
+
+    - name: Build the pinned Ruby with jemalloc
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_rbenv }}/bin/rbenv", install, -s, "{{ mastodon_ruby_version }}"]
+        creates: "{{ mastodon_app_anyenv_ruby_bin }}/ruby"
+      environment:
+        RUBY_CONFIGURE_OPTS: --with-jemalloc

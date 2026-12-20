@@ -1,0 +1,19 @@
+---
+- name: Verify both package managers after installation
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  when: not ansible_check_mode
+  block:
+    - name: Verify Ruby dependencies against the lockfile
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_rbenv_root }}/shims/bundle", check, --dry-run]
+        chdir: "{{ mastodon_app_path }}"
+      environment: "{{ mastodon_app_packages_environment }}"
+      changed_when: false
+
+    - name: Require Yarn to have linked the application packages
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_path }}/node_modules/.yarn-state.yml"
+        get_checksum: false
+      register: mastodon_app_packages_yarn_state
+      failed_when: not (mastodon_app_packages_yarn_state.stat.isreg | default(false))

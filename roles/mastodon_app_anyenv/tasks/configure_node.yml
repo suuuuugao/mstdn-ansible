@@ -1,0 +1,28 @@
+---
+- name: Configure nodenv and Corepack
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_anyenv_environment }}"
+  when: not ansible_check_mode
+  block:
+    - name: Select the global Node.js version for the application user
+      ansible.builtin.copy:
+        content: "{{ mastodon_node_version }}\n"
+        dest: "{{ mastodon_app_anyenv_nodenv }}/version"
+        mode: "0644"
+
+    - name: Inspect the selected Node.js release's Yarn launcher
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_anyenv_node_bin }}/yarn"
+      register: mastodon_app_anyenv_yarn
+
+    - name: Enable Corepack's Yarn launcher without rewriting package.json
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_node_bin }}/corepack", enable, --install-directory, "{{ mastodon_app_anyenv_node_bin }}", yarn]
+      when: "'/corepack/dist/yarn.js' not in (mastodon_app_anyenv_yarn.stat.lnk_target | default(''))"
+      changed_when: true
+
+    - name: Ensure the Yarn shim exists
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_anyenv_nodenv }}/bin/nodenv", rehash]
+        creates: "{{ mastodon_app_anyenv_nodenv }}/shims/yarn"

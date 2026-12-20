@@ -10,17 +10,17 @@
 - name: Require each application unit to be loaded and stopped
   ansible.builtin.command:
     argv: [systemctl, show, --property=LoadState, --property=ActiveState, --, "{{ item }}"]
-  register: _build_unit
+  register: mastodon_app_packages_unit
   failed_when: >-
-    _build_unit.rc != 0 or 'LoadState=loaded' not in _build_unit.stdout_lines or
-    'ActiveState=inactive' not in _build_unit.stdout_lines
+    mastodon_app_packages_unit.rc != 0 or 'LoadState=loaded' not in mastodon_app_packages_unit.stdout_lines or
+    'ActiveState=inactive' not in mastodon_app_packages_unit.stdout_lines
   changed_when: false
   check_mode: false
   loop: "{{ mastodon_app_build_services }}"
 
 - name: Verify the memory allocator is installed
   ansible.builtin.command: /sbin/ldconfig -p
-  register: _allocator
+  register: mastodon_app_packages_allocator
   changed_when: false
   check_mode: false
-  failed_when: "'libjemalloc.so.2' not in _allocator.stdout"
+  failed_when: "'libjemalloc.so.2' not in mastodon_app_packages_allocator.stdout"

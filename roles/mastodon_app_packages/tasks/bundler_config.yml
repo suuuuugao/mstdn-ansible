@@ -1,0 +1,23 @@
+---
+- name: Configure dependency resolution inside this checkout only
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  block:
+    - name: Ensure the local Bundler configuration directory exists
+      ansible.builtin.file:
+        path: "{{ mastodon_app_path }}/.bundle"
+        state: directory
+        mode: '0700'
+
+    - name: Keep unrelated settings and credentials in the local configuration
+      ansible.builtin.lineinfile:
+        path: "{{ mastodon_app_path }}/.bundle/config"
+        regexp: "^{{ item.key }}:"
+        line: '{{ item.key }}: "{{ item.value }}"'
+        create: true
+        mode: '0600'
+      loop:
+        - {key: BUNDLE_DEPLOYMENT, value: 'true'}
+        - {key: BUNDLE_WITHOUT, value: 'development:test'}
+      diff: false
+      no_log: true

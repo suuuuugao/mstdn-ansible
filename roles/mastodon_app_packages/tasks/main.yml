@@ -1,13 +1,28 @@
 ---
-- name: Include tasks
-  ansible.builtin.include_tasks: cleanup.yml
+- name: Check package prerequisites
+  ansible.builtin.import_tasks: assert.yml
+  tags: [mastodon_packages, mastodon_packages_assert, mastodon_packages_cleanup]
 
-- name: Include tasks
-  ansible.builtin.include_tasks: install_node_packages.yml
+- name: Reset dependencies when requested
+  ansible.builtin.import_tasks: cleanup.yml
+  tags: [mastodon_packages, mastodon_packages_cleanup]
 
-- name: Include tasks
-  ansible.builtin.include_tasks: install_ruby_packages.yml
+- name: Configure local Bundler settings
+  ansible.builtin.import_tasks: bundler_config.yml
+  tags: [mastodon_packages, mastodon_packages_bundler_config]
 
-- name: Build Mastodon 5.0.4 assets in a stopped deployment
-  when: mastodon_app_low_memory_assets | bool
-  ansible.builtin.include_tasks: compile.yml
+- name: Install Ruby dependencies
+  ansible.builtin.import_tasks: bundle_install.yml
+  tags: [mastodon_packages, mastodon_packages_bundle_install]
+
+- name: Install JavaScript dependencies
+  ansible.builtin.import_tasks: yarn_install.yml
+  tags: [mastodon_packages, mastodon_packages_yarn_install]
+
+- name: Verify installed packages
+  ansible.builtin.import_tasks: verify.yml
+  tags: [mastodon_packages, mastodon_packages_verify]
+
+- name: Select the requested asset build
+  ansible.builtin.import_tasks: assets.yml
+  tags: [mastodon_packages, mastodon_packages_assets]

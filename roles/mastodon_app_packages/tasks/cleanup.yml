@@ -1,9 +1,25 @@
 ---
-- name: Delete packages
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop:
-    - path: "{{ mastodon_app_path }}/node_modules"
-    - path: "{{ mastodon_app_path }}/vendor/bundle"
-  when: mastodon_force_reinstall_dependencies | default(false)
+- name: Reset only application dependencies for a forced reinstall
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  when: mastodon_force_reinstall_dependencies | bool
+  block:
+    - name: Check the application checkout before deleting dependency directories
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_path }}/{{ item }}"
+        get_checksum: false
+      loop: [Gemfile.lock, yarn.lock]
+      register: mastodon_app_packages_lockfile
+      failed_when: not (mastodon_app_packages_lockfile.stat.isreg | default(false))
+
+    - name: Check that vendor does not redirect cleanup outside the checkout
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_path }}/vendor"
+      register: mastodon_app_packages_vendor
+      failed_when: mastodon_app_packages_vendor.stat.islnk | default(false)
+
+    - name: Remove the previous Ruby and JavaScript installations
+      ansible.builtin.file:
+        path: "{{ mastodon_app_path }}/{{ item }}"
+        state: absent
+      loop: [node_modules, vendor/bundle]

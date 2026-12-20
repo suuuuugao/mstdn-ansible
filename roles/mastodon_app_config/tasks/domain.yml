@@ -1,0 +1,7 @@
+---
+- name: Require a local domain without a URL scheme
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_local_domain is match('^[^/:#=\\s]+$')
+      - mastodon_app_environment in ['production', 'development']
+  when: mastodon_app_config_managed

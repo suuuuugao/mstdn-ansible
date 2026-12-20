@@ -1,0 +1,8 @@
+---
+mastodon_app_packages_environment:
+  PATH: "{{ mastodon_app_rbenv_root }}/shims:{{ mastodon_app_node_bin_dir }}:/usr/local/bin:/usr/bin:/bin"
+  RBENV_ROOT: "{{ mastodon_app_rbenv_root }}"
+  NODENV_ROOT: "{{ mastodon_app_nodenv_root }}"
+  RAILS_ENV: "{{ mastodon_app_environment }}"
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+  BUNDLE_FROZEN: 'true'

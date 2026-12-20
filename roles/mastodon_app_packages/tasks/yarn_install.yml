@@ -1,0 +1,31 @@
+---
+- name: Reconcile the JavaScript dependency tree with yarn.lock
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  when: not ansible_check_mode
+  block:
+    - name: Read the previous Yarn linker state
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_path }}/node_modules/.yarn-state.yml"
+      register: mastodon_app_packages_yarn_before
+
+    - name: Install packages without changing yarn.lock
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_yarn_bin }}", install, --immutable]
+        chdir: "{{ mastodon_app_path }}"
+      environment: "{{ mastodon_app_packages_environment }}"
+      register: mastodon_app_packages_yarn
+      changed_when: >-
+        not mastodon_app_packages_yarn_before.stat.exists or
+        'YN0007' in mastodon_app_packages_yarn.stdout or
+        'YN0008' in mastodon_app_packages_yarn.stdout or
+        'YN0013' in mastodon_app_packages_yarn.stdout
+
+    - name: Detect linker changes even when all packages were cached
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_path }}/node_modules/.yarn-state.yml"
+      register: mastodon_app_packages_yarn_after
+      changed_when: >-
+        not mastodon_app_packages_yarn.changed and
+        mastodon_app_packages_yarn_before.stat.checksum | default('') !=
+        mastodon_app_packages_yarn_after.stat.checksum | default('')

@@ -1,0 +1,22 @@
+---
+- name: Require an application user, absolute paths and a positive job count
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_user_name | length > 0
+      - mastodon_app_path is abs and mastodon_app_path != '/'
+      - mastodon_app_rbenv_root is abs
+      - mastodon_app_nodenv_root is abs
+      - mastodon_app_yarn_bin is abs
+      - mastodon_app_bundle_jobs | int > 0
+
+- name: Require the dependency managers before changing the application
+  ansible.builtin.command:
+    argv: ["{{ item }}", --version]
+    chdir: "{{ mastodon_app_path }}"
+  environment: "{{ mastodon_app_packages_environment }}"
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  loop:
+    - "{{ mastodon_app_rbenv_root }}/shims/bundle"
+    - "{{ mastodon_app_yarn_bin }}"
+  changed_when: false
