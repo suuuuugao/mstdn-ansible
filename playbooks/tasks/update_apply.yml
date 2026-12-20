@@ -30,37 +30,12 @@
       changed_when: true
       when: "'assets' in mastodon_update_plan.steps and not (mastodon_app_low_memory_assets | bool)"
 
-    - name: Apply pre-deployment or single-phase database migrations
-      ansible.builtin.command:
-        argv: >-
-          {{ ['env'] + (['SKIP_POST_DEPLOYMENT_MIGRATIONS=true'] if 'two_phase' in mastodon_update_plan.steps
-          else ['-u', 'SKIP_POST_DEPLOYMENT_MIGRATIONS']) + [mastodon_app_rbenv_root ~ '/shims/bundle', 'exec', 'rails', 'db:migrate'] }}
-        chdir: "{{ mastodon_update_path }}"
-      changed_when: true
-
-- name: Restart the existing application services together
-  ansible.builtin.command:
-    argv: "{{ ['systemctl', 'restart', '--'] + mastodon_update_services }}"
-  become: true
-  changed_when: true
-
-- name: Require active services and healthy HTTP endpoints before finalizing migrations
-  ansible.builtin.import_tasks: update_health.yml
-
-- name: Finish the two-phase upgrade after startup
-  when: "'two_phase' in mastodon_update_plan.steps"
-  block:
-    - name: Apply post-deployment migrations
-      ansible.builtin.command:
-        argv: [env, -u, SKIP_POST_DEPLOYMENT_MIGRATIONS, "{{ mastodon_app_rbenv_root }}/shims/bundle", exec, rails, 'db:migrate']
-        chdir: "{{ mastodon_update_path }}"
-      environment: "{{ mastodon_app_packages_environment }}"
-      become: true
-      become_user: "{{ mastodon_update_user }}"
-      changed_when: true
-
-    - name: Verify the services after the last migration
-      ansible.builtin.import_tasks: update_health.yml
+- name: Deploy the saved migration plan
+  ansible.builtin.include_tasks: deploy_release.yml
+  vars:
+    mastodon_deploy_bundle: "{{ mastodon_app_rbenv_root }}/shims/bundle"
+    mastodon_deploy_runtime: "{{ mastodon_app_packages_environment }}"
+    mastodon_deploy_migration: "{{ 'two_phase' if 'two_phase' in mastodon_update_plan.steps else 'single' }}"
 
 - name: Clear the saved plan after a healthy deployment
   ansible.builtin.file:

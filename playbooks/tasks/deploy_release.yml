@@ -1,0 +1,42 @@
+---
+- name: Validate the migration mode
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - mastodon_deploy_migration in ['none', 'single', 'two_phase']
+
+- name: Apply pre-deployment or single-phase database migrations
+  ansible.builtin.command:
+    argv: >-
+      {{ ['env'] + (['SKIP_POST_DEPLOYMENT_MIGRATIONS=true'] if mastodon_deploy_migration == 'two_phase'
+      else ['-u', 'SKIP_POST_DEPLOYMENT_MIGRATIONS']) + [mastodon_deploy_bundle, 'exec', 'rails', 'db:migrate'] }}
+    chdir: "{{ mastodon_update_path }}"
+  environment: "{{ mastodon_deploy_runtime }}"
+  become: true
+  become_user: "{{ mastodon_update_user }}"
+  changed_when: true
+  when: mastodon_deploy_migration != 'none'
+
+- name: Restart the existing application services together
+  ansible.builtin.command:
+    argv: "{{ ['systemctl', 'restart', '--'] + mastodon_update_services }}"
+  become: true
+  changed_when: true
+
+- name: Require active services and healthy HTTP endpoints before finalizing migrations
+  ansible.builtin.import_tasks: update_health.yml
+
+- name: Finish the two-phase upgrade after startup
+  when: mastodon_deploy_migration == 'two_phase'
+  block:
+    - name: Apply post-deployment migrations
+      ansible.builtin.command:
+        argv: [env, -u, SKIP_POST_DEPLOYMENT_MIGRATIONS, "{{ mastodon_deploy_bundle }}", exec, rails, 'db:migrate']
+        chdir: "{{ mastodon_update_path }}"
+      environment: "{{ mastodon_deploy_runtime }}"
+      become: true
+      become_user: "{{ mastodon_update_user }}"
+      changed_when: true
+
+    - name: Verify the services after the last migration
+      ansible.builtin.import_tasks: update_health.yml
