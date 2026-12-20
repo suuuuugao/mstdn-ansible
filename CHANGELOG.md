@@ -4,6 +4,7 @@
 
 ### 運用ロールの整理と CI
 
+- GitHub Actions の `actions/checkout` を v4 から v7 に更新し、Node.js 24 で実行。
 - #5 で anyenv、依存パッケージ、環境設定の各ロールをタグ付きの工程に分割。初回生成した鍵と管理範囲外の設定を保持し、再実行をテスト。
 - #9 でインベントリと検証用の変数名を `mastodon_*` に統一。Ruby と Node.js の版を明示。[旧名からの移行表](docs/operations.md)を追加。
 - #10 で GitHub Actions に yamllint、ansible-lint、セットアップと各ロールの構文検査を追加。PostgreSQL 14・16 の復元試験を継続。
