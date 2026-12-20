@@ -1,0 +1,59 @@
+---
+- name: Prepare the verified application tree
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_packages_environment }}"
+  block:
+    - name: Require the exact empty database used by this Rails environment
+      ansible.builtin.command:
+        argv:
+          - "{{ mastodon_app_rbenv_root }}/shims/bundle"
+          - exec
+          - rails
+          - runner
+          - >-
+            c = ActiveRecord::Base.connection;
+            abort unless c.current_database == ENV.fetch('EXPECTED_DB') && c.tables.empty? && c.views.empty?
+        chdir: "{{ mastodon_app_path }}"
+      environment:
+        EXPECTED_DB: "{{ mastodon_pg_name }}"
+      changed_when: false
+      when: mastodon_initialize_action == 'database'
+
+    - name: Load the first schema and seed only into the confirmed database
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_rbenv_root }}/shims/bundle", exec, rails, 'db:schema:load', 'db:seed']
+        chdir: "{{ mastodon_app_path }}"
+      changed_when: true
+      when: mastodon_initialize_action == 'database'
+
+    - name: Verify the expected database and schema before activation
+      ansible.builtin.command:
+        argv:
+          - "{{ mastodon_app_rbenv_root }}/shims/bundle"
+          - exec
+          - rails
+          - runner
+          - >-
+            c = ActiveRecord::Base.connection;
+            abort unless c.current_database == ENV.fetch('EXPECTED_DB') && c.table_exists?('accounts')
+        chdir: "{{ mastodon_app_path }}"
+      environment:
+        EXPECTED_DB: "{{ mastodon_pg_name }}"
+      changed_when: false
+      when: mastodon_initialize_action == 'activate'
+
+    - name: Compile the initial assets once per checkout
+      ansible.builtin.command:
+        argv: ["{{ mastodon_app_rbenv_root }}/shims/bundle", exec, rails, assets:precompile]
+        chdir: "{{ mastodon_app_path }}"
+        creates: "{{ mastodon_app_path }}/.git/mastodon-assets-ready"
+      when: mastodon_initialize_action == 'activate'
+
+    - name: Record successful initial asset generation
+      ansible.builtin.copy:
+        dest: "{{ mastodon_app_path }}/.git/mastodon-assets-ready"
+        content: "{{ mastodon_pg_name }}"
+        mode: '0600'
+        force: false
+      when: mastodon_initialize_action == 'activate'

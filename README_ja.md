@@ -141,30 +141,29 @@ ansible-vault create "$site/secrets.yml"
 次の例では、サービスの配布と再起動を後に回します。`-e` で渡す設定がインベントリより優先されるため、ユーザー名やパスが一致していることを確認してください。
 
 ```bash
-ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
-  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
-  --skip-tags mastodon_services -e '{"mastodon_app_services":[]}'
+ansible-playbook -i "$inventory" playbooks/prepare.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass
 ```
 
-対象ホストで[生成された環境ファイルと鍵](roles/mastodon_app_config/README.md)を安全に退避します。新規の空の DB に限り、アプリ用ユーザーでソースのディレクトリから DB の初期化とアセット生成を行います。以下は通常のビルド例です。[2 GiB 環境での制約](lab/native/README.md)も確認してください。
+[生成された鍵](roles/mastodon_app_config/README.md)を安全に退避します。アプリ用 DB ユーザーが所有する専用の空 DB を作り、必要な拡張を用意します。下の `mastodon_production` は実際の DB 名に置き換えます。書き込みを受け付ける前に一度だけ実行してください。
 
 ```bash
-cd /home/mastodon/live
-RAILS_ENV=production bundle exec rails db:setup
-RAILS_ENV=production bundle exec rails assets:precompile
+ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --become \
+  -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
+  -e mastodon_initialize_action=database -e mastodon_initialize_confirm=mastodon_production
 ```
 
-### サービスを配布する
+### アセットを生成してサービスを起動する
 
-操作端末に戻り、[systemd と nginx の設定](roles/mastodon_app_systemd/README.md)を確認して実行します。nginx の設定は既定で無効です。有効にする場合は nginx を先にインストールし、`mastodon_manage_nginx: true` を指定してください。
+[systemd と任意の nginx 設定](roles/mastodon_app_systemd/README.md)を確認します。通常のアセット生成に成功した後で起動と自動起動を設定します。低メモリ環境では先に [2 GiB 環境の制約](lab/native/README.md)を確認してください。
 
 ```bash
-ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --become \
+ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --become \
   -e "@$site/install.yml" -e "@$site/secrets.yml" --ask-vault-pass \
-  --tags mastodon_services
+  -e mastodon_initialize_action=activate
 ```
 
-公開前にサービスの自動起動、TLS 終端、管理者アカウントを設定し、[稼働確認](#稼働確認)を実行します。[Mastodon 公式の構築手順](https://docs.joinmastodon.org/admin/install/)にある対話式セットアップは `.env.production` も生成するため、作成済みの鍵を上書きしないようにしてください。
+[稼働確認](#稼働確認)を実行し、公開前に TLS と管理者アカウントを設定します。[中断時の手順と従来の手動構築](docs/initialization.md)も参照してください。
 
 従来の入口 [mastodon_setup.yml](mastodon_setup.yml) も同じ `install.yml` を呼び出します。リポジトリ内の [inventory.yml](inventory.yml) を使う場合は、隣接する `group_vars/all/vault.yml` の復号が必要です。
 

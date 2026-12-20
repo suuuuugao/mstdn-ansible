@@ -1,0 +1,35 @@
+---
+- name: Initialize a previously prepared Mastodon instance
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Require one host, a selected database and a single explicit action
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - mastodon_initialize_action | default('') in ['database', 'activate']
+          - mastodon_pg_name is match('^[a-zA-Z_][a-zA-Z0-9_]*$')
+          - mastodon_app_path is abs and mastodon_app_path != '/'
+          - mastodon_app_user_name != 'root'
+          - mastodon_initialize_action != 'database' or ansible_check_mode or mastodon_initialize_confirm | default('') == mastodon_pg_name
+
+    - name: Inspect the prepared environment without reading secrets
+      ansible.builtin.stat:
+        path: "{{ mastodon_app_path }}/.env.production"
+        get_checksum: false
+        get_mime: false
+      become: true
+      register: mastodon_initialize_env
+      failed_when: not (mastodon_initialize_env.stat.isreg | default(false)) or mastodon_initialize_env.stat.size == 0
+
+    - name: Initialize or activate only outside check mode
+      ansible.builtin.include_role:
+        name: mastodon_app_packages
+        tasks_from: initialize
+      when: not ansible_check_mode
+
+    - name: Deploy the units after the assets are ready
+      ansible.builtin.include_role:
+        name: mastodon_app_systemd
+        tasks_from: activate
+      when: not ansible_check_mode and mastodon_initialize_action == 'activate'
