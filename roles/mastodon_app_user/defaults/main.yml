@@ -3,3 +3,5 @@ mastodon_app_user_name: mastodon
 mastodon_app_user_password:
 mastodon_app_user_is_admin: false
 mastodon_app_home: "/home/{{ mastodon_app_user_name }}"
+mastodon_app_user_uid: 2000
+mastodon_app_user_password_hash: ""
