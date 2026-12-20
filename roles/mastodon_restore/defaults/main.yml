@@ -2,15 +2,22 @@
 mastodon_restore_confirm: false  # MUST be explicitly set to true to allow any destructive operation
 mastodon_restore_backup_dir: "/var/backups/mastodon"
 mastodon_restore_backup_timestamp: ""  # required: set to the subdirectory name under mastodon_restore_backup_dir
-mastodon_restore_target_db: "mastodon_production"
+# The destination stays independent unless explicitly linked to the application.
+mastodon_restore_use_app_settings: false
+mastodon_restore_target_db: >-
+  {{ mastodon_pg_name | default('mastodon_production') if mastodon_restore_use_app_settings | bool else 'mastodon_production' }}
 mastodon_restore_db_user: "mastodon"
-mastodon_restore_app_path: "/home/mastodon/live"
+mastodon_restore_app_path: >-
+  {{ mastodon_app_path | default('/home/mastodon/live') if mastodon_restore_use_app_settings | bool else '/home/mastodon/live' }}
 mastodon_restore_nginx_conf_dir: "/etc/nginx/sites-available"
 mastodon_restore_systemd_dir: "/etc/systemd/system"
-mastodon_restore_services:
+mastodon_restore_services: >-
+  {{ mastodon_app_services | default(mastodon_restore_default_services)
+     if mastodon_restore_use_app_settings | bool else mastodon_restore_default_services }}
+mastodon_restore_default_services:
   - mastodon-web
   - mastodon-sidekiq
   - mastodon-streaming
 mastodon_restore_manage_services: true
-mastodon_restore_app_user: mastodon
-mastodon_restore_app_group: mastodon
+mastodon_restore_app_user: "{{ mastodon_app_user_name | default('mastodon') if mastodon_restore_use_app_settings | bool else 'mastodon' }}"
+mastodon_restore_app_group: "{{ mastodon_restore_app_user if mastodon_restore_use_app_settings | bool else 'mastodon' }}"
