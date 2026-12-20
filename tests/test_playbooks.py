@@ -76,10 +76,10 @@ class Playbooks(unittest.TestCase):
         self.variables.update(mastodon_app_rbenv_root=str(self.directory / "rbenv"),
                               mastodon_app_yarn_bin=str(self.directory / "yarn"))
         self.assertIn("Missing runtime files", self.run_play("update", False))
-        for path in ("rbenv/shims/bundle", "rbenv/versions/4.0.10/bin/ruby", "yarn"):
+        for path in ("rbenv/shims/bundle", "rbenv/versions/4.0.10/bin/ruby", "yarn", "node"):
             file = self.directory / path
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.touch()
+            file.write_text("#!/bin/sh\necho " + ("4.0.10" if path.endswith("ruby") else "v24.1.0") + "\n")
             file.chmod(0o700)
         self.assertIn('"mastodon_plan_missing_runtime": []', self.run_play("plan"))
         self.variables["mastodon_app_low_memory_assets"] = True
@@ -141,7 +141,8 @@ class Playbooks(unittest.TestCase):
             exe.chmod(0o700)
 
         simulate("systemctl", 'if [ "$1" = show ]; then echo loaded; fi')
-        simulate("ruby/versions/4.0.10/bin/ruby", "exit 0")
+        simulate("ruby/versions/4.0.10/bin/ruby", "echo 4.0.10")
+        simulate("node", "echo v22.1.0")
         simulate("ruby/shims/bundle", 'if [ "$3" = db:migrate ] && [ -f fail-db ]; then exit 2; fi')
         simulate("yarn", 'if [ "$1" = install ]; then mkdir -p node_modules; touch node_modules/.yarn-state.yml; fi')
         self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v5.0.0",
@@ -149,6 +150,9 @@ class Playbooks(unittest.TestCase):
                               mastodon_app_repository=str(origin), mastodon_app_services=["drill-web", "drill-worker"],
                               mastodon_app_rbenv_root=str(self.directory / "ruby"), mastodon_update_health_retries=0,
                               mastodon_app_yarn_bin=str(self.directory / "yarn"))
+        self.assertIn("Check the target Ruby", self.run_play("update", success=False, check=False))
+        self.assertFalse(marker.exists())
+        simulate("node", "echo v24.1.0")
         self.run_play("update")
         self.assertFalse(marker.exists())
         self.assertNotIn("restart", log.read_text())
@@ -178,7 +182,7 @@ class Playbooks(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(env.read_text(), "LOCAL_DOMAIN=untouched.test\n")
         self.assertIn("changed=0", self.run_play("update", check=False))
-        self.assertEqual(log.read_text(), trace)
+        self.assertEqual(log.read_text(), trace + "ruby --disable-gems -e print RUBY_VERSION normal\nnode --version normal\n")
 
         self.variables["mastodon_app_version"] = "v5.0.4"
         log.write_text("")
