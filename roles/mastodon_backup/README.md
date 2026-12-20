@@ -17,3 +17,20 @@
 [復元と検証](../mastodon_restore/README.md)
 
 [共通設定の継承と既存環境の移行](../../docs/operations.md#共通設定と運用ロールの優先順位)も参照してください。
+
+## 設定ファイルの明示選択
+
+既定の対象は従来どおり sites-available 全体と `mastodon-*.service` です。
+別名のサービスと構築ロールが conf.d に置くサイトだけを保存する場合の例です。
+
+```yaml
+mastodon_backup_nginx_conf_dir: /etc/nginx/conf.d
+mastodon_backup_nginx_files: [social.conf]
+mastodon_backup_systemd_files: [social-web.service, social-worker.service, social-streaming.service]
+mastodon_restore_nginx_conf_dir: /etc/nginx/conf.d
+mastodon_restore_services: [social-web, social-worker, social-streaming]
+```
+
+指定したファイル名は各ディレクトリ直下の通常ファイルに限ります。空配列、パス、リンク、欠落は拒否します。
+`backup.yml --check` で選択対象を確認できます。保存形式とアーカイブ名は共通です。
+復元の前に `tar -tzf` でファイル名を照合し、保存世代に合わせて宛先ディレクトリを明示してください。

@@ -86,3 +86,21 @@ play restore -e "$confirm"
 [[ $(sql -d source_db -c 'SELECT * FROM probe') == 42 ]]
 diff -r "$work/src" "$work/dst"
 echo 'Restore drill passed'
+
+# A second generation with an explicit allowlist must exclude unrelated sites/units.
+echo custom-unit >"$work/src/units/social.service"
+echo custom-site >"$work/src/nginx/social.conf"
+selection='{"mastodon_backup_timestamp":"custom","mastodon_backup_systemd_files":["social.service"],"mastodon_backup_nginx_files":["social.conf"]}'
+refuse backup --check -e '{"mastodon_backup_systemd_files":[]}'
+refuse backup --check -e '{"mastodon_backup_nginx_files":["../outside"]}'
+refuse backup --check -e '{"mastodon_backup_nginx_files":["missing.conf"]}'
+play backup --check -e "$selection"
+test ! -e "$work/backups/custom"
+play backup -e "$selection"
+rm "$work/dst/units/mastodon-sidekiq01.service" "$work/dst/nginx/site"
+play restore -e "$confirm" -e mastodon_restore_backup_timestamp=custom
+cmp "$work/src/units/social.service" "$work/dst/units/social.service"
+cmp "$work/src/nginx/social.conf" "$work/dst/nginx/social.conf"
+test ! -e "$work/dst/units/mastodon-sidekiq01.service"
+test ! -e "$work/dst/nginx/site"
+echo 'Selected files restored'
