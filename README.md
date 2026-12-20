@@ -155,7 +155,7 @@ ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --beco
 
 ### Build assets and activate services
 
-Review the [units and optional nginx configuration](roles/mastodon_app_systemd/README.md). This step uses a standard asset build. See [2 GiB lab constraints](lab/native/README.md) before using a low-memory host. It starts the units and enables them at boot after a successful build.
+Review the [units and optional nginx configuration](roles/mastodon_app_systemd/README.md). Activation builds the assets before starting and enabling the units. On a 2 GiB host installing **v5.0.4**, install jemalloc and pass `-e '{"mastodon_app_low_memory_assets":true}'` to the activation command only. Define identical lists in `mastodon_app_build_services` and `mastodon_app_services`. Initial activation accepts inactive units that have yet to be installed. Upgrades require every unit to be loaded and stopped. See the [lab constraints](lab/native/README.md).
 
 ```bash
 ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --become \

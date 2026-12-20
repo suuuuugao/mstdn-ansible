@@ -155,7 +155,7 @@ ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --beco
 
 ### アセットを生成してサービスを起動する
 
-[systemd と任意の nginx 設定](roles/mastodon_app_systemd/README.md)を確認します。通常のアセット生成に成功した後で起動と自動起動を設定します。低メモリ環境では先に [2 GiB 環境の制約](lab/native/README.md)を確認してください。
+[systemd と任意の nginx 設定](roles/mastodon_app_systemd/README.md)を確認します。アセット生成の成功後に起動と自動起動を設定します。2 GiB の環境で **v5.0.4** を新規構築する場合は jemalloc を用意し、次の起動コマンドだけに `-e '{"mastodon_app_low_memory_assets":true}'` を付けます。`mastodon_app_build_services` と `mastodon_app_services` には同じ一覧を指定します。初回の起動処理では未配置のユニットも許可します。更新時は全ユニットの配置と停止が必要です。[検証環境の制約](lab/native/README.md)も確認してください。
 
 ```bash
 ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --become \
