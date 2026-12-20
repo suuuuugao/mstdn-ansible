@@ -1,5 +1,6 @@
 ---
 mastodon_db_packages_key_url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+mastodon_db_packages_legacy_source: "deb http://apt.postgresql.org/pub/repos/apt {{ ansible_facts.distribution_release }}-pgdg main"
 
 mastodon_db_packages_list:
 #  - imagemagick
