@@ -13,7 +13,7 @@ ansible-playbook -i ~/inventory.yml playbooks/plan.yml --limit example --check -
 1. `mastodon_app_path`（既定は `/home/mastodon/live`）の `lib/mastodon/version.rb` から数値 3 要素を読みます。プロセスの稼働版や独自のビルド識別子は判定しません。公式安定版が対象です。
 2. [版ごとの更新メモ](releases.md)にある指定版の依存要件を表示します。`ruby` は rbenv が選択する指定版、`minimum` はリリースノート由来の要件です。各サービスの実際のバージョンは別途照合してください。
 3. ソース版より上で、指定版までに公開された各版のノートを番号順に確認します。表示順は全パッチを順にインストールする指示ではありません。マイナー版をまたぐときは各 x.y.0 の要件と移行手順も確認してください。
-4. `mastodon_plan_missing_runtime` に、更新ロールが使う未検出パスが表示されます。既定の anyenv 以外ではインベントリに `mastodon_app_rbenv_root`（例 `/home/mastodon/.rbenv`）と `mastodon_app_yarn_bin`（例 `/usr/bin/yarn`）を指定します。空でも、利用権限、Node.js や DB の要件、バックアップの復元可否、サービス構成の一致は別途確認が必要です。
+4. `mastodon_plan_missing_runtime` に、更新ロールが使う未検出パスが表示されます。既定の anyenv 以外ではインベントリに `mastodon_app_rbenv_root`（例 `/home/mastodon/.rbenv`）と `mastodon_app_yarn_bin`（例 `/usr/bin/yarn`）を指定します。不足がなければアプリ実行ユーザーで Ruby・Node.js の版と bundle・Yarn の実行権限を検査します。Node.js が Yarn と別のディレクトリなら `mastodon_app_node_bin_dir` も指定してください。DB の要件、バックアップの復元可否、サービス構成の一致は別途確認が必要です。
 
 `playbooks/update.yml` も開始前に同じ照合を行い、未登録版・降格・必要なパスの不足で停止します。
 この制御は `install.yml` や `mastodon_setup.yml` には適用されません。構築用の既定値を稼働中サーバーに適用しないでください。

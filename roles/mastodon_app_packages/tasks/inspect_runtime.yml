@@ -1,0 +1,64 @@
+---
+- name: Select executables from the same defaults as dependency installation
+  ansible.builtin.set_fact:
+    mastodon_plan_target_ruby: "{{ mastodon_plan_catalog.mastodon_releases[mastodon_app_version].ruby }}"
+    mastodon_plan_minimum_node: "{{ mastodon_plan_catalog.mastodon_releases[mastodon_app_version].minimum.node }}"
+
+- name: Check the selected paths without installing or updating any tools
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  loop:
+    - "{{ mastodon_app_rbenv_root }}/shims/bundle"
+    - "{{ mastodon_app_rbenv_root }}/versions/{{ mastodon_plan_target_ruby }}/bin/ruby"
+    - "{{ mastodon_app_yarn_bin }}"
+    - "{{ mastodon_app_node_bin_dir }}/node"
+  register: mastodon_plan_runtime_paths
+
+- name: Report missing runtime files
+  ansible.builtin.set_fact:
+    mastodon_plan_missing_runtime: "{{ mastodon_plan_runtime_paths.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+    mastodon_plan_runtime_compatible: false
+
+- name: Show paths that need preparation before update
+  ansible.builtin.debug:
+    var: mastodon_plan_missing_runtime
+
+- name: Inspect installed versions outside the current checkout
+  when: mastodon_plan_missing_runtime | length == 0
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: "{{ mastodon_app_packages_environment }}"
+  block:
+    - name: Read target Ruby and active Node.js without invoking Bundler or Corepack
+      ansible.builtin.command:
+        argv: "{{ item }}"
+        chdir: /
+      loop:
+        - ["{{ mastodon_app_rbenv_root }}/versions/{{ mastodon_plan_target_ruby }}/bin/ruby", --disable-gems, -e, "print RUBY_VERSION"]
+        - ["{{ mastodon_app_node_bin_dir }}/node", --version]
+        - [test, -x, "{{ mastodon_app_rbenv_root }}/shims/bundle"]
+        - [test, -x, "{{ mastodon_app_yarn_bin }}"]
+      register: mastodon_app_packages_probes
+      check_mode: false
+      failed_when: false
+      changed_when: false
+
+    - name: Compare executable versions with the target release
+      vars:
+        mastodon_app_packages_node: "{{ mastodon_app_packages_probes.results[1].stdout | default('') | regex_replace('^v', '') }}"
+      ansible.builtin.set_fact:
+        mastodon_plan_runtime_compatible: >-
+          {{ mastodon_app_packages_probes.results | rejectattr('rc', 'equalto', 0) | list | length == 0
+             and mastodon_app_packages_probes.results[0].stdout == mastodon_plan_target_ruby
+             and mastodon_app_packages_node is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+             and mastodon_app_packages_node is version(mastodon_plan_minimum_node, '>=') }}
+
+    - name: Report the runtime comparison
+      ansible.builtin.debug:
+        msg:
+          ruby: "{{ mastodon_app_packages_probes.results[0].stdout | default('unavailable') }}"
+          node: "{{ mastodon_app_packages_probes.results[1].stdout | default('unavailable') }}"
+          compatible: "{{ mastodon_plan_runtime_compatible }}"

@@ -4,6 +4,11 @@
     that: mastodon_plan_missing_runtime | length == 0
     fail_msg: "Missing runtime files {{ mastodon_plan_missing_runtime }}. Review playbooks/plan.yml first."
 
+- name: Require a compatible Ruby and Node.js before saving the update plan
+  ansible.builtin.assert:
+    that: mastodon_plan_runtime_compatible | bool
+    fail_msg: Check the target Ruby and Node.js versions reported by the planner.
+
 - name: Limit low-memory builds to the tested version before checkout
   ansible.builtin.import_role:
     name: mastodon_app_packages
