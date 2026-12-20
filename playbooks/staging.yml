@@ -114,37 +114,17 @@
               when: "'assets' in mastodon_plan_release_steps or mastodon_staging_compile_assets | default(false) | bool"
               changed_when: true
 
-            - name: Apply migrations before restart
-              ansible.builtin.command:
-                argv: ["{{ mastodon_staging_ruby_bin }}/bundle", exec, rails, "db:migrate"]
-              environment: "{{ {'SKIP_POST_DEPLOYMENT_MIGRATIONS': 'true'} if mastodon_staging_migration == 'two_phase' else {} }}"
-              when: mastodon_staging_migration != 'none'
-              changed_when: true
-
-    - name: Restart only the selected staging units
-      ansible.builtin.command:
-        argv: [systemctl, restart, --, "{{ item }}"]
-      changed_when: true
-      become: true
-      loop: "{{ mastodon_staging_services }}"
-      when: not ansible_check_mode
-
-    - name: Wait for all staging endpoints and units before post-deployment migrations
-      ansible.builtin.import_tasks: tasks/update_health.yml
+    - name: Rehearse the shared deployment steps using the approved staging settings
+      ansible.builtin.include_tasks: tasks/deploy_release.yml
       vars:
+        mastodon_deploy_bundle: "{{ mastodon_staging_ruby_bin }}/bundle"
+        mastodon_deploy_migration: "{{ mastodon_staging_migration }}"
+        mastodon_deploy_runtime: "{{ mastodon_staging_runtime }}"
+        mastodon_update_path: "{{ mastodon_app_path }}"
+        mastodon_update_user: "{{ mastodon_staging_deploy_user }}"
         mastodon_update_services: "{{ mastodon_staging_services }}"
         mastodon_update_health: "{{ mastodon_healthcheck_http_url | default('http://127.0.0.1:3000/health') }}"
       when: not ansible_check_mode
-
-    - name: Run post-deployment migrations after successful restart
-      ansible.builtin.command:
-        argv: ["{{ mastodon_staging_ruby_bin }}/bundle", exec, rails, "db:migrate"]
-        chdir: "{{ mastodon_app_path }}"
-      environment: "{{ mastodon_staging_runtime }}"
-      become: true
-      become_user: "{{ mastodon_staging_deploy_user }}"
-      when: not ansible_check_mode and mastodon_staging_migration == 'two_phase'
-      changed_when: true
 
     - name: Verify the running staging instance
       ansible.builtin.include_role:
