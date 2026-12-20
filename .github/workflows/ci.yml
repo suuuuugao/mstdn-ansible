@@ -1,5 +1,6 @@
+---
 name: Ansible validation
-on:
+'on':
   push:
     branches: [main, 'feature/**']
   pull_request:
@@ -26,14 +27,21 @@ jobs:
       - name: Install Ansible in a temporary environment
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install ansible-core==2.20.5
+          "$RUNNER_TEMP/venv/bin/pip" install -r requirements-ci.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - name: Syntax and isolated tests
+      - name: Install the PostgreSQL collection
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Lint YAML
+        run: yamllint --strict .
+      - name: Lint Ansible
+        run: ansible-lint --offline
+      - name: Check playbook syntax
         run: |
-          for play in playbooks/*.yml; do
+          for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/test.yml; do
             ansible-playbook -i localhost, "$play" --syntax-check
           done
-          python3 -B -m unittest discover -s tests -v
+      - name: Run isolated tests including repeated role execution
+        run: python3 -B -m unittest discover -s tests -v
       - name: Exercise backup and recovery without a network
         run: |
           PG_MAJOR=14 bash tests/restore-drill.sh
