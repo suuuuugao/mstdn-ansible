@@ -21,5 +21,7 @@ if [[ -f $dir/runtime.tar ]]; then
   tar cf - -C "$dir" runtime.tar runtime.sha256 | "${remote[@]}" 'sudo tar xf - -C /inputs'
   arg=/inputs/runtime.tar
 fi
-"${remote[@]}" "sudo bash /inputs/prepare-guest $arg"
+major=${LAB_POSTGRESQL_MAJOR:-14}
+[[ $major =~ ^[1-9][0-9]$ ]]
+"${remote[@]}" "sudo env LAB_POSTGRESQL_MAJOR=$major bash /inputs/prepare-guest $arg"
 "${remote[@]}" 'sudo install -m 600 -o mastodon -g mastodon /dev/stdin /home/mastodon/shared/env' < "$dir/guest.env"

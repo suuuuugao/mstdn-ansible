@@ -2,7 +2,7 @@ mastodon_db_user
 ================
 
 PostgreSQL に Mastodon 用ロール (`mastodon`) を作成し、CREATEDB 権限を付与する。
-実行前に PostgreSQL 15 パッケージと `postgres` OS ユーザの存在を確認するプリフライトチェックを行う。
+実行前にローカルの main クラスタ、ポート、接続中の PostgreSQL のメジャーバージョンを照合します。既存の複数クラスタや設定の不一致を検出したらユーザー作成前に停止します。
 
 対応 OS
 -------

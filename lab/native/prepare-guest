@@ -14,7 +14,9 @@ sha256sum -c "$root/inputs.sha256"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 apt-get -o Acquire::Retries=3 -o Acquire::Languages=none update
 read -ra packages < "$root/packages.txt"
-apt-get install --no-install-recommends -y "${packages[@]}" nginx postgresql-14 postgresql-client-14 redis-server rbenv
+major=${LAB_POSTGRESQL_MAJOR:-14}
+[[ $major =~ ^[1-9][0-9]$ ]]
+apt-get install --no-install-recommends -y "${packages[@]}" nginx "postgresql-$major" "postgresql-client-$major" redis-server rbenv
 systemctl disable --now redis-server
 install -d /opt/node /opt/ffmpeg-static /opt/native /build
 tar --no-same-owner -xf node.tar.xz -C /opt/node --strip-components=1
@@ -35,15 +37,19 @@ else
   cd /build
   tar --no-same-owner -xf /inputs/redis.tar.gz
   make -C redis-7.4.2 -j3 OPTIMIZATION=-O2 MALLOC=libc PREFIX=/opt/native install
-  tar --no-same-owner -xf /inputs/vips.tar.gz
-  (
-    cd vips-8.13.3
-    ./configure --prefix=/opt/native --disable-static --disable-introspection --without-magick --disable-dependency-tracking
-    make -j3
-    make install
-  )
-  echo /opt/native/lib > /etc/ld.so.conf.d/mastodon-lab.conf
-  ldconfig
+  if [[ $VERSION_ID == 26.04 ]]; then
+    apt-get install --no-install-recommends -y libvips42t64
+  else
+    tar --no-same-owner -xf /inputs/vips.tar.gz
+    (
+      cd vips-8.13.3
+      ./configure --prefix=/opt/native --disable-static --disable-introspection --without-magick --disable-dependency-tracking
+      make -j3
+      make install
+    )
+    echo /opt/native/lib > /etc/ld.so.conf.d/mastodon-lab.conf
+    ldconfig
+  fi
   for version in 4.0.6 4.0.10; do
     tar --no-same-owner -xf "/inputs/ruby-$version.tar.gz"
     (
