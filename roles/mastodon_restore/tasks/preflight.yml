@@ -1,0 +1,53 @@
+---
+- name: Validate restore inputs before accessing the snapshot
+  ansible.builtin.assert:
+    that:
+      - ansible_check_mode or mastodon_restore_confirm | bool
+      - mastodon_restore_backup_timestamp is match('^[A-Za-z0-9][A-Za-z0-9_.-]*$')
+      - mastodon_restore_backup_dir is abs and mastodon_restore_backup_dir != "/"
+      - mastodon_restore_target_db is match('^[A-Za-z_][A-Za-z0-9_]*$')
+      - >-
+        not (mastodon_restore_manage_services | bool) or
+        (mastodon_restore_services is sequence and mastodon_restore_services is not string and
+         mastodon_restore_services | length > 0 and
+         mastodon_restore_services | reject('match', '^[a-zA-Z0-9][a-zA-Z0-9@._-]*$') | list | length == 0)
+    fail_msg: Check mastodon_restore_confirm, snapshot name, restore database and service list
+
+- name: Locate selected snapshot
+  ansible.builtin.set_fact:
+    mastodon_restore_src: "{{ mastodon_restore_backup_dir }}/{{ mastodon_restore_backup_timestamp }}"
+
+- name: Verify all five files and archive formats before stopping services
+  become: true
+  ansible.builtin.shell:
+    chdir: "{{ mastodon_restore_src }}"
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      for dir in . ..; do
+        test "$(stat -c '%a:%u' "$dir")" = "700:$(id -u)"
+      done
+      test ! -L {{ mastodon_restore_src | quote }}
+      test ! -L {{ mastodon_restore_backup_dir | quote }}
+      set -- database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz
+      for file in "$@" SHA256SUMS; do
+        test -s "$file" && test ! -L "$file" || exit 1
+      done
+      sha256sum "$@" | cmp -s - SHA256SUMS
+      pg_restore --list < database.dump > /dev/null
+      for archive in public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz; do
+        tar -tzf "$archive" > /dev/null
+      done
+  check_mode: false
+  changed_when: false
+
+- name: Check restore destinations before stopping services
+  become: true
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ mastodon_restore_app_path }}"
+    - "{{ mastodon_restore_nginx_conf_dir }}"
+    - "{{ mastodon_restore_systemd_dir }}"
+  register: mastodon_restore_directory
+  failed_when: not (mastodon_restore_directory.stat.isdir | default(false))

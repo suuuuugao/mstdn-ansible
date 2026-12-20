@@ -78,6 +78,7 @@ cp "$work/good" "$snapshot/public_system.tar.gz"
 sql -d restored_db -c 'CREATE VIEW dependent AS SELECT * FROM probe'
 refuse restore -e "$confirm"
 grep -q 'pg_restore: error:' "$work/failure.log"
+grep -q "Restore stopped during .*Restore the database in a single transaction" "$work/failure.log"
 [[ $(sql -d restored_db -c 'SELECT * FROM dependent') == 7 ]]
 sql -d restored_db -c 'DROP VIEW dependent'
 play restore -e "$confirm"

@@ -1,0 +1,38 @@
+---
+- name: Restore application secrets without exposing a diff
+  ansible.builtin.copy:
+    src: "{{ mastodon_restore_src }}/.env.production"
+    dest: "{{ mastodon_restore_app_path }}/.env.production"
+    owner: "{{ mastodon_restore_app_user }}"
+    group: "{{ mastodon_restore_app_group }}"
+    mode: '0600'
+    remote_src: true
+  no_log: true
+  diff: false
+
+- name: Ensure media destination exists
+  ansible.builtin.file:
+    path: "{{ mastodon_restore_app_path }}/public/system"
+    state: directory
+    owner: "{{ mastodon_restore_app_user }}"
+    group: "{{ mastodon_restore_app_group }}"
+    mode: '0755'
+
+- name: Restore media into the configured application
+  ansible.builtin.unarchive:
+    src: "{{ mastodon_restore_src }}/public_system.tar.gz"
+    dest: "{{ mastodon_restore_app_path }}/public/system"
+    owner: "{{ mastodon_restore_app_user }}"
+    group: "{{ mastodon_restore_app_group }}"
+    remote_src: true
+
+- name: Restore configuration into existing directories
+  ansible.builtin.unarchive:
+    src: "{{ mastodon_restore_src }}/{{ item.archive }}"
+    dest: "{{ item.dest }}"
+    remote_src: true
+  loop:
+    - archive: nginx_sites_available.tar.gz
+      dest: "{{ mastodon_restore_nginx_conf_dir }}"
+    - archive: systemd_units.tar.gz
+      dest: "{{ mastodon_restore_systemd_dir }}"

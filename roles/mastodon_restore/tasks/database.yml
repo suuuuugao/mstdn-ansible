@@ -1,0 +1,15 @@
+---
+- name: Restore the database in a single transaction
+  ansible.builtin.shell:
+    chdir: "{{ mastodon_restore_src }}"
+    cmd: |
+      set -eu
+      db_user={{ mastodon_restore_db_user | quote }}
+      if [ "$(id -un)" != "$db_user" ]; then
+        set -- runuser -u "$db_user" --
+      else
+        set --
+      fi
+      "$@" pg_restore --no-password --single-transaction --clean --if-exists --no-owner \
+        -d {{ mastodon_restore_target_db | quote }} < database.dump
+  changed_when: true
