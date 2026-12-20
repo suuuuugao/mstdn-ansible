@@ -1,6 +1,14 @@
 ---
-- name: Include tasks
-  ansible.builtin.include_tasks: upgrade_apt_packages.yml
-  vars:
-    ansible_become: true
-    ansible_become_user: root
+- name: Perform explicitly selected OS maintenance
+  ansible.builtin.import_tasks: upgrade_apt_packages.yml
+  become: true
+  tags: [mastodon_os_maintenance]
+
+- name: Install common packages without removing installed packages
+  ansible.builtin.apt:
+    name: "{{ mastodon_sys_packages_list }}"
+    cache_valid_time: 3600
+    fail_on_autoremove: true
+    state: present
+  become: true
+  tags: [mastodon_sys_packages]

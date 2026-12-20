@@ -1,0 +1,4 @@
+---
+mastodon_sys_full_upgrade: false
+mastodon_sys_autoremove: false
+mastodon_sys_autoclean: false
