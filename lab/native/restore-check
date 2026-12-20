@@ -1,7 +1,8 @@
 #!/bin/bash
 # Restore a trusted lab snapshot to a new, short-lived PostgreSQL database.
 set -euo pipefail
-[[ $EUID == 0 && $(hostname) == mastodon-jammy ]]
+/usr/local/bin/lab-verify-guest
+[[ $EUID == 0 ]]
 version=${1:?Expected 4.7.2 or 4.7.10}
 snapshot=${2:?Expected a snapshot directory name}
 [[ $version == 4.7.2 || $version == 4.7.10 ]]

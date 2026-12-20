@@ -1,7 +1,8 @@
 #!/bin/bash
 # Only for the isolated native lab. Never discard the running 5.0.4 database.
 set -euo pipefail
-[[ $EUID == 0 && $(hostname) == mastodon-jammy ]]
+/usr/local/bin/lab-verify-guest
+[[ $EUID == 0 ]]
 cd /tmp
 app=/home/mastodon
 [[ $(readlink "$app/live") == "$app/releases/5.0.4" ]]

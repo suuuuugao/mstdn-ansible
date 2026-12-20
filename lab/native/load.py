@@ -1,6 +1,5 @@
 """Bounded loopback reads on the synthetic lab account, with response validation."""
 import json
-import socket
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -26,7 +25,8 @@ def read_status(status_id):
     return 1000 * (time.monotonic() - start)
 
 
-if socket.gethostname() != "mastodon-jammy" or get("/api/v2/instance")["domain"] != "mastodon.test":
+subprocess.run(["/usr/local/bin/lab-verify-guest"], check=True)
+if get("/api/v2/instance")["domain"] != "mastodon.test":
     raise SystemExit("Wrong guest")
 sql = """SELECT s.id FROM statuses s JOIN accounts a ON a.id=s.account_id
          WHERE a.username='loadprobe' AND a.domain IS NULL AND s.text LIKE '負荷検証 %'

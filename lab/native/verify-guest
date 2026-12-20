@@ -1,0 +1,15 @@
+#!/bin/bash
+# Also used over stdin before sending any files to a new VM.
+set -euo pipefail
+source /etc/os-release
+[[ $ID == ubuntu && $(systemd-detect-virt) =~ ^(kvm|qemu)$ ]]
+[[ $(hostname) == "mastodon-$VERSION_CODENAME" ]]
+case "$VERSION_ID:$VERSION_CODENAME" in
+  22.04:jammy) ports="22472 22473 22476" ;;
+  24.04:noble) ports=22477 ;;
+  26.04:resolute) ports=22478 ;;
+  *) exit 2 ;;
+esac
+if (( $# )); then
+  [[ $1 =~ ^[0-9]+$ && " $ports " == *" $1 "* ]]
+fi
