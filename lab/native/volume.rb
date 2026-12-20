@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 # Dedicated synthetic account. Only the first 20 rows exercise the full posting pipeline.
-abort unless Socket.gethostname == 'mastodon-jammy' && ENV['LOCAL_DOMAIN'] == 'mastodon.test'
+abort unless system('/usr/local/bin/lab-verify-guest') && ENV['LOCAL_DOMAIN'] == 'mastodon.test'
 abort unless ActiveRecord::Base.connection.current_database == 'mastodon_lab'
 abort unless Account.find_local('labprobe')
 account = Account.find_local('loadprobe')

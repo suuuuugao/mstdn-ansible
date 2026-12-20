@@ -1,13 +1,20 @@
 #!/bin/bash
-# Create a new private Jammy VM with pinned keys and run the complete upgrade.
+# Create a new private Ubuntu VM with pinned keys and run the complete upgrade.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 root=$PWD
 dir=${1:?New absolute directory outside this checkout}
-major=${LAB_POSTGRESQL_MAJOR:-14}
-[[ $major =~ ^[1-9][0-9]$ ]]
-image=$(realpath "${2:?Verified Jammy amd64 cloud image}")
+source lab/native/guest-profile "${LAB_OS:-jammy}"
+image=$(realpath "${2:?Verified Ubuntu amd64 cloud image}")
+if [[ $os != jammy ]]; then
+  [[ $(basename "$image") == "$os-server-cloudimg-amd64.img" && -z ${3:-} ]]
+  (
+    cd "$(dirname "$image")"
+    gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
+    awk -v file="*$os-server-cloudimg-amd64.img" '$2 == file {print}' SHA256SUMS | sha256sum -c -
+  )
+fi
 [[ $dir =~ ^/[a-zA-Z0-9_./-]+$ && $(realpath -m "$dir") != "$root"/* ]]
 case ${LAB_ACCEL:-kvm} in
   kvm) [[ -w /dev/kvm ]] ;;
@@ -20,11 +27,11 @@ dir=$(realpath "$dir")
 cd "$dir"
 ssh-keygen -q -t ed25519 -N '' -f lab_key
 ssh-keygen -q -t ed25519 -N '' -f host_key
-echo "[127.0.0.1]:22473 $(cat host_key.pub)" >known_hosts
+echo "[127.0.0.1]:$port $(cat host_key.pub)" >known_hosts
 cat >ssh.conf <<CONFIG
 Host lab
   HostName 127.0.0.1
-  Port 22473
+  Port $port
   User tester
   IdentityFile $dir/lab_key
   IdentitiesOnly yes
@@ -35,12 +42,12 @@ Host lab
 CONFIG
 cat >hosts.ini <<CONFIG
 [native_mastodon_lab]
-jammy ansible_host=127.0.0.1 ansible_port=22473 ansible_user=tester ansible_ssh_private_key_file=$dir/lab_key ansible_ssh_common_args='-o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/known_hosts -o StrictHostKeyChecking=yes' ansible_python_interpreter=/usr/bin/python3 mastodon_postgresql_major=$major
+$os ansible_host=127.0.0.1 ansible_port=$port ansible_user=tester ansible_ssh_private_key_file=$dir/lab_key ansible_ssh_common_args='-o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/known_hosts -o StrictHostKeyChecking=yes' ansible_python_interpreter=/usr/bin/python3 mastodon_postgresql_major=$major
 CONFIG
-echo 'instance-id: mastodon-jammy-drill' >meta-data
+echo "instance-id: mastodon-$os-drill" >meta-data
 cat >user-data <<CONFIG
 #cloud-config
-hostname: mastodon-jammy
+hostname: mastodon-$os
 manage_etc_hosts: true
 ssh_pwauth: false
 ssh_keys:
@@ -62,16 +69,18 @@ CONFIG
 genisoimage -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data
 qemu-img create -f qcow2 -F qcow2 -b "$image" guest.qcow2 65G
 echo "${LAB_ACCEL:-kvm}" >accel
+printf '%s %s\n' "$os" "$port" >guest-profile
 cat >boot <<'BOOT'
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+read -r os port <guest-profile
 acceleration=(-accel kvm -cpu host)
 if [[ $(cat accel) == tcg ]]; then acceleration=(-accel tcg,thread=multi -cpu max); fi
-exec qemu-system-x86_64 "${acceleration[@]}" -name mastodon-jammy-drill -m 2048 -smp 3 \
+exec qemu-system-x86_64 "${acceleration[@]}" -name mastodon-$os-drill -m 2048 -smp 3 \
   -nodefaults -display none -serial file:serial.log -pidfile vm.pid -daemonize \
   -drive file=guest.qcow2,format=qcow2,if=virtio,discard=unmap -drive file=seed.iso,media=cdrom,readonly=on \
-  -device virtio-net-pci,netdev=n,romfile= -netdev user,id=n,hostfwd=tcp:127.0.0.1:22473-:22
+  -device virtio-net-pci,netdev=n,romfile= -netdev user,id=n,hostfwd=tcp:127.0.0.1:$port-:22
 BOOT
 chmod 700 boot
 ./boot
@@ -85,6 +94,6 @@ if [[ -n ${3:-} ]]; then
   ln -s "$3" runtime.tar
 fi
 cd "$root"
-lab/native/provision "$dir"
+LAB_POSTGRESQL_MAJOR="$major" lab/native/provision "$dir"
 ansible-playbook -i "$dir/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=all
 ansible-playbook -i "$dir/hosts.ini" playbooks/native_lab.yml

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-[[ $(hostname) == mastodon-jammy && $(id -un) == mastodon ]]
+/usr/local/bin/lab-verify-guest
+[[ $(id -un) == mastodon ]]
 version=$1
 shift
 case "$version" in

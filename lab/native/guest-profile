@@ -1,0 +1,9 @@
+# Sourced by create-vm and provision. Only the historical Jammy ports have aliases.
+case "${1:?Guest codename or loopback port}" in
+  jammy|22472|22473|22476) os=jammy; port=22473; default_major=14 ;;
+  noble|22477) os=noble; port=22477; default_major=16 ;;
+  resolute|22478) os=resolute; port=22478; default_major=18 ;;
+  *) echo "Unknown lab guest" >&2; exit 2 ;;
+esac
+major=${LAB_POSTGRESQL_MAJOR:-$default_major}
+[[ $major =~ ^[1-9][0-9]$ ]] || exit 2

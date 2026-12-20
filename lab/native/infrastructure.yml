@@ -4,7 +4,7 @@
     src: "{{ playbook_dir }}/../lab/native/{{ item }}"
     dest: "/usr/local/bin/lab-{{ item }}"
     mode: '0755'
-  loop: [build, run]
+  loop: [verify-guest, build, run]
 
 - name: Install Redis and nginx configuration
   ansible.builtin.copy:

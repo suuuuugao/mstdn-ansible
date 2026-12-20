@@ -7,12 +7,15 @@
       - mastodon_app_build_services is not string
       - mastodon_app_build_services | length > 0
 
-- name: Require each application unit to be loaded and stopped
+- name: Require inactive units and allow missing units only before their first deployment
   ansible.builtin.command:
     argv: [systemctl, show, --property=LoadState, --property=ActiveState, --, "{{ item }}"]
   register: mastodon_app_packages_unit
   failed_when: >-
-    mastodon_app_packages_unit.rc != 0 or 'LoadState=loaded' not in mastodon_app_packages_unit.stdout_lines or
+    mastodon_app_packages_unit.rc != 0 or
+    ('LoadState=loaded' not in mastodon_app_packages_unit.stdout_lines and
+     not (mastodon_app_packages_initial_build | default(false) | bool and
+          'LoadState=not-found' in mastodon_app_packages_unit.stdout_lines)) or
     'ActiveState=inactive' not in mastodon_app_packages_unit.stdout_lines
   changed_when: false
   check_mode: false

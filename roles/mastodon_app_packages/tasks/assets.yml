@@ -4,4 +4,6 @@
     file: compile.yml
     apply:
       tags: [mastodon_packages, mastodon_packages_assets]
-  when: mastodon_app_low_memory_assets | bool
+  when:
+    - mastodon_app_low_memory_assets | bool
+    - not (mastodon_install_prepare_only | default(false) | bool)

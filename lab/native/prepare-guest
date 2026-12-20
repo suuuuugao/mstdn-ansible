@@ -3,8 +3,9 @@
 set -euo pipefail
 umask 022
 source /etc/os-release
-[[ $EUID == 0 && "$ID" == ubuntu && "$VERSION_ID" == 22.04 ]]
-[[ $(hostname) == mastodon-jammy && $(systemd-detect-virt) =~ ^(kvm|qemu)$ ]]
+[[ $EUID == 0 ]]
+bash /inputs/verify-guest
+[[ $VERSION_CODENAME == jammy || -z ${1:-} ]]
 [[ $(nproc) == 3 && $(awk '/^MemTotal:/{print $2}' /proc/meminfo) -le 2097152 ]]
 [[ $(getent passwd mastodon | cut -d: -f6) == /home/mastodon ]]
 [[ ! -e /home/mastodon/live && ! -e /home/mastodon/shared && ! -e /etc/postgresql ]]
