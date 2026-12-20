@@ -6,7 +6,7 @@
 
 ## 対応 OS と必要変数
 
-対象は Ubuntu 22.04 / 24.04 です。既定のパス以外では `mastodon_app_path`、
+対象は [Ubuntu 22.04 / 24.04 / 26.04 の検証範囲](../../docs/ubuntu-validation.md) です。既定のパス以外では `mastodon_app_path`、
 `mastodon_app_rbenv_root`、`mastodon_app_yarn_bin` を調整してください。
 `mastodon_app_bundle_jobs` の既定は 2 です。
 

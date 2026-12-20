@@ -9,6 +9,7 @@ DB クライアントと接続に必要なパッケージをインストール�
 
 - Ubuntu 22.04 LTS
 - Ubuntu 24.04 LTS
+- Ubuntu 26.04 LTS（[検証条件](../../docs/ubuntu-validation.md)）
 
 (Incus システムコンテナ経由で Ansible 管理)
 

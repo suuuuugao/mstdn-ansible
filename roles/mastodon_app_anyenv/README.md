@@ -5,7 +5,7 @@ Ubuntu のアプリ用ユーザーに anyenv、rbenv、nodenv を導入します
 
 ## 対応 OS と必要変数
 
-対象は Ubuntu 22.04 / 24.04 です。版とパスには既定値があり、リリースごとの調整が必要です。
+対象は [Ubuntu 22.04 / 24.04 / 26.04 の検証範囲](../../docs/ubuntu-validation.md) です。KVM での通常構築試験ではランタイムを事前に用意しました。版とパスには既定値があり、リリースごとの調整が必要です。
 
 [ロールの既定値](defaults/main.yml) と [インベントリの設定](../../group_vars/all/main.yml)
 を参照してください。アプリのユーザーは `mastodon_app_user_name`、ソースは

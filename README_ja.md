@@ -30,7 +30,21 @@ python3 -m pip install -r requirements-ci.txt
 ansible-galaxy collection install -r requirements.yml
 ```
 
-対象は Python 3 と systemd が動作する Ubuntu 22.04 / 24.04 です。SSH で接続できるユーザーを用意してください。構築・更新・バックアップ・復元では sudo を使います。パスワードが必要な場合は `--ask-become-pass` を付けます。
+Python 3 と systemd が動作する Ubuntu を使用します。SSH で接続できるユーザーを用意してください。構築・更新・バックアップ・復元では sudo を使います。パスワードが必要な場合は `--ask-become-pass` を付けます。
+
+### Ubuntu ごとの検証範囲
+
+| Ubuntu | 新規 4.7.2 | 新規 5.0.4 | 4.7.2 → 4.7.10 | 4.7.10 → 5.0.4 | 復元 | 再起動と再実行 |
+|---|---|---|---|---|---|---|
+| [22.04](docs/final-check.md) | 専用 VM | 未検証 | 専用 VM | 条件付き | 専用 VM | 専用 VM |
+| [24.04](docs/ubuntu-validation.md) | 条件付き | 条件付き | 条件付き | 条件付き | 条件付き | 確認済み |
+| [26.04](docs/ubuntu-validation.md) | 条件付き | 条件付き | 条件付き | 条件付き | 条件付き | 確認済み |
+
+「専用 VM」は[検証専用の手順](lab/native/README.md)で確認しました。
+「条件付き」はランタイムとメディア関連の依存物を用意した [2 GiB での試験条件](docs/ubuntu-validation.md)に限ります。
+5.0.4 には低メモリビルドを使用しました。管理者が所有する DB 拡張の復元には
+[保持設定](roles/mastodon_restore/README.md)が必要です。未検証の構成は対応可否を判定していません。
+[Ubuntu 自体の更新](https://github.com/suuuuugao/mstdn-ansible/issues/72)は別途検証してください。
 
 ### インベントリを作る
 
@@ -170,6 +184,6 @@ ansible-playbook -i "$inventory" playbooks/initialize.yml --limit staging --beco
 ## 検証と開発
 
 - [staging.yml](playbooks/staging.yml) は隔離した複製での更新リハーサル用です。[専用インベントリと事前準備](docs/upgrade.md#検証機での更新リハーサル)を確認してください。
-- [Ubuntu 22.04・2 GiB の非 Docker 検証環境](lab/native/README.md)と[Docker 検証環境](lab/README.md)で、4.7.2 → 4.7.10 → 5.0.4 を検証しました。
+- [Ubuntu 22.04・24.04・26.04 の非 Docker 検証環境](lab/native/README.md)と[Docker 検証環境](lab/README.md)で、4.7.2 → 4.7.10 → 5.0.4 を検証しました。
 - [検証結果と制約](docs/final-check.md)には、`update.yml` による 4.7.10 → 5.0.4 の DB 移行、投稿・画像の照合、再実行の結果を記録しています。
 - [変数の移行表とローカルでの CI 実行方法](docs/operations.md)から、lint、構文検査、反復テスト、復元試験の手順を確認できます。
