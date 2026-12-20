@@ -17,25 +17,66 @@ ansible-playbook -i ~/inventory.yml playbooks/plan.yml --limit example --check -
 
 `playbooks/update.yml` も開始前に同じ照合を行い、未登録版・降格・必要なパスの不足で停止します。
 この制御は `install.yml` や `mastodon_setup.yml` には適用されません。構築用の既定値を稼働中サーバーに適用しないでください。
-更新ロールは DB 移行、独自の systemd ユニットの維持、障害時の巻き戻しを自動化していません。
-本番への適用判断には[最終チェック](final-check.md)を参照してください。
+## 既存のインスタンスを更新する
+
+初回構築は `mastodon_setup.yml` から [install.yml](../playbooks/install.yml) を呼び出します。
+[update.yml](../playbooks/update.yml) は既存の Git チェックアウト、ランタイム、DB、サービスを使います。
+更新時は `.env.production`、nginx、systemd の設定を配布しません。
+カスタムユニットの名前と実際に起動するソースのパスを事前に照合してください。
+
+### 更新前の準備
+
+- `mastodon_app_version` を対象の安定版に固定し、公式の更新手順を確認します。版別一覧の手順はリリースノートから抽出した目安です。
+- 配信を止める手順と復元手順を決め、DB、メディア、鍵、設定、キューを退避します。
+  この Playbook は書き込み停止、バックアップ、ロールバックを自動実行しません。
+- インベントリの `mastodon_app_services` に Web、全ワーカー、Streaming のユニットを列挙します。
+  既定値は `mastodon-web`、`mastodon-sidekiq`、`mastodon-streaming` です。
+  更新先は 1 台に限定し、同じチェックアウトの更新を並行実行しないでください。
+- `mastodon_healthcheck_http_url` は既定でループバック上の Web ポートの `/health` を確認します。
+  Streaming などの確認先は `mastodon_healthcheck_extra_urls` に追加できます。
+  どの URL も更新したホストを直接確認できるものにします。
+
+専用の検証インベントリで、対象を確認してから適用します。
+
+```bash
+ansible-playbook -i ~/inventory.yml playbooks/update.yml --limit staging --check
+ansible-playbook -i ~/inventory.yml playbooks/update.yml --limit staging
+```
+
+チェックモードは版、パス、サービスなどを確認し、Git の切り替えや DB への書き込みを行いません。
+同じ版で未完了の記録がない場合は、通常実行でも更新処理を省きます。
+稼働状態を個別に確認するには `playbooks/check.yml` を使います。
+
+### 処理順と中断時の再実行
+
+1. 更新元、対象版、途中のリリースを含む手順を `.git/mastodon-update.json` に保存します。
+2. 指定タグに切り替え、Bundler と Yarn で依存を整えます。`assets` が含まれる場合はアセットを再生成します。
+3. `db:migrate` を実行します。`two_phase` を含む場合は `SKIP_POST_DEPLOYMENT_MIGRATIONS=true` で事前移行だけを行います。
+4. 指定ユニットを再起動し、各 URL で HTTP 200 または 204 が返り、全ユニットが稼働していることを確認します。
+5. 二段階の場合は環境変数を外して事後移行を実行し、再び稼働を確認します。全工程の成功後に記録を削除します。
+
+失敗時には停止位置と DB の状態を確認してから原因を取り除き、同じ対象版を指定して再実行します。
+Git の切り替え後でも元の計画に従って依存・ビルド・移行からやり直します。再起動も再度行います。
+記録が残っている間は別の対象版への変更を拒否します。手動復旧した場合は記録と実データの整合性を確認してください。
+本番への適用判断には[最終チェック](final-check.md)も参照してください。
 
 ### 5.0.4 の低メモリビルド
 
-既定では無効です。停止中の検証用複製に限り、次の変数で共通のビルド処理を試せます。
+既定では無効です。以下は停止中の検証用複製で使う設定例です。
 
 ```yaml
 mastodon_app_version: v5.0.4
 mastodon_app_low_memory_assets: true
-mastodon_app_build_services: [mastodon-web, mastodon-sidekiq01, "mastodon-streaming@4000"]
+mastodon_app_services: [mastodon-web, mastodon-sidekiq01, "mastodon-streaming@4000"]
+mastodon_app_build_services: "{{ mastodon_app_services }}"
 mastodon_app_node_bin_dir: /opt/node/bin
+mastodon_app_yarn_bin: /opt/node/bin/yarn
+mastodon_app_rbenv_root: /home/mastodon/.rbenv
 ```
 
-対象リリース、指定した全ユニットがロード済みで inactive かどうか、libjemalloc.so.2 の有無を checkout 前に確認します。
-サービスの停止は自動では行いません。実際のユニット一覧と Node.js の位置を確認し、既存の .env.production と
-rbenv、必要な Ruby・Node.js を準備してください。アセットの生成は依存関係の導入後、設定テンプレートの書き込み前です。
-このオプションは update.yml の設定上書きやハンドラーによる再起動を抑制しません。
-DB の二段階移行を含む更新全体は専用の検証 Playbook でのみ試験しています。
+対象リリース、両方のサービス一覧の一致、全ユニットがロード済みかつ停止済みであること、
+libjemalloc.so.2 の有無を checkout 前に確認します。再試行時も先にサービスを停止してください。
+低メモリビルドでは通常のアセット生成を省き、5.0.4 専用の処理を使います。
 
 ## 新しいリリースを追加する
 

@@ -1,0 +1,57 @@
+---
+- name: Stop before checkout if the dependency installers are unavailable
+  ansible.builtin.assert:
+    that: mastodon_plan_missing_runtime | length == 0
+    fail_msg: "Missing runtime files {{ mastodon_plan_missing_runtime }}. Review playbooks/plan.yml first."
+
+- name: Limit low-memory builds to the tested version before checkout
+  ansible.builtin.import_role:
+    name: mastodon_app_packages
+    tasks_from: check_build
+  when: mastodon_app_low_memory_assets | default(false) | bool
+
+- name: Require one host and a nonempty list of services
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts_all | length == 1
+      - mastodon_update_path is abs and mastodon_update_path != '/'
+      - mastodon_update_services is sequence and mastodon_update_services is not string
+      - mastodon_update_services | length > 0
+      - mastodon_update_services | reject('match', '^[a-zA-Z0-9][a-zA-Z0-9@._-]*$') | list | length == 0
+      - not (mastodon_app_low_memory_assets | bool) or mastodon_app_build_services | sort == mastodon_update_services | sort
+      - not mastodon_update_marker.stat.exists or mastodon_update_marker.stat.isreg
+
+- name: Confirm all named services are installed before modifying the checkout
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=LoadState, --value, --, "{{ item }}"]
+  loop: "{{ mastodon_update_services }}"
+  register: mastodon_update_unit
+  failed_when: mastodon_update_unit.rc != 0 or mastodon_update_unit.stdout != 'loaded'
+  check_mode: false
+  changed_when: false
+
+- name: Read the original plan when retrying after checkout
+  ansible.builtin.slurp:
+    src: "{{ mastodon_update_state }}"
+  become: true
+  become_user: "{{ mastodon_update_user }}"
+  register: mastodon_update_saved
+  when: mastodon_update_marker.stat.exists
+
+- name: Keep the original release requirements across retries
+  ansible.builtin.set_fact:
+    mastodon_update_plan: >-
+      {{ (mastodon_update_saved.content | b64decode | from_json) if mastodon_update_marker.stat.exists
+         else {'source': mastodon_plan_installed_tag, 'target': mastodon_app_version, 'steps': mastodon_plan_release_steps} }}
+
+- name: Reject an unrelated target while an earlier update is unfinished
+  ansible.builtin.assert:
+    that:
+      - mastodon_update_plan.target == mastodon_app_version
+      - mastodon_plan_installed_tag in [mastodon_update_plan.source, mastodon_update_plan.target]
+      - mastodon_update_plan.steps is sequence and mastodon_update_plan.steps is not string
+    fail_msg: "Inspect {{ mastodon_update_state }} and finish the interrupted upgrade first."
+
+- name: Apply the reviewed update outside check mode
+  ansible.builtin.include_tasks: update_apply.yml
+  when: not ansible_check_mode

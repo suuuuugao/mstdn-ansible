@@ -1,26 +1,26 @@
 ---
-# アプリ更新 Playbook — checkout / bundle / yarn / config / systemd
-# 使い方: ansible-playbook -i inventory.yml playbooks/update.yml
-- name: Mastodon update
+- name: Update one existing Mastodon checkout without replacing host configuration
   hosts: all
+  gather_facts: false
   any_errors_fatal: true
-  pre_tasks:
+  vars:
+    mastodon_update_user: "{{ mastodon_app_user_name | default('mastodon') }}"
+    mastodon_update_path: "{{ mastodon_app_path | default('/home/mastodon/live') }}"
+    mastodon_update_state: "{{ mastodon_update_path }}/.git/mastodon-update.json"
+    mastodon_update_services: "{{ mastodon_app_services | default(['mastodon-web', 'mastodon-sidekiq', 'mastodon-streaming']) }}"
+    mastodon_update_health: "{{ mastodon_healthcheck_http_url | default('http://127.0.0.1:' ~ (mastodon_app_web_port | default(3000)) ~ '/health') }}"
+  tasks:
     - name: Review release requirements and reject downgrades
       ansible.builtin.import_tasks: tasks/release_plan.yml
-      tags: always
-    - name: Stop before checkout if the dependency installers are unavailable
-      ansible.builtin.assert:
-        that: mastodon_plan_missing_runtime | length == 0
-        fail_msg: "Missing runtime files {{ mastodon_plan_missing_runtime }}. Review playbooks/plan.yml first."
-      tags: always
-    - name: Limit low-memory builds to the tested version before checkout
-      ansible.builtin.import_role:
-        name: mastodon_app_packages
-        tasks_from: check_build
-      when: mastodon_app_low_memory_assets | default(false) | bool
-      tags: always
-  roles:
-    - mastodon_app_repository
-    - mastodon_app_packages
-    - mastodon_app_config
-    - mastodon_app_systemd
+
+    - name: Look for an unfinished checkout or migration
+      ansible.builtin.stat:
+        path: "{{ mastodon_update_state }}"
+        get_checksum: false
+      become: true
+      become_user: "{{ mastodon_update_user }}"
+      register: mastodon_update_marker
+
+    - name: Prepare and deploy a changed or unfinished release
+      ansible.builtin.include_tasks: tasks/update_release.yml
+      when: mastodon_plan_installed_tag != mastodon_app_version or mastodon_update_marker.stat.exists
