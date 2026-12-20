@@ -86,3 +86,44 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 
 通常の構築でもパッケージ変更前に同じ検査を行います。サービス設定などのタグ単独実行では構築用の版指定は不要です。
 この検査はパッケージの提供状況や実際のビルド結果を保証しません。ソース取得後にロールが lockfile を検査します。
+
+## Incus で対象 OS ごとの収束を検査する
+
+[自前の Gitea ジョブ](../.gitea/workflows/convergence.yml) の手動実行では `ubuntu` に
+`22.04`、`24.04`、`26.04`、`all` のいずれかを指定します。夜間は全 OS を検査します。
+選択外の行には `Unselected guest` と記録されます。対象イメージの取得失敗、cloud-init の異常、
+実際の OS の不一致は失敗で終了します。対象ホストの版と 2 回の成功ログを確認してください。
+2 回目に変更が残っていればジョブは失敗します。GitHub Actions の実行ホストと
+[別 VM での更新・復元試験](../lab/native/README.md)の結果は、この検査の代用にはなりません。
+
+検証用インベントリはリポジトリ外に作るため、対象版を `scripts/converge_job.py` に明示します。
+Mastodon 4.7.2、Ruby 4.0.6、Node.js 24.22.2 を使用します。
+管理ホストには Ansible の community.postgresql と community.general の両方が必要です。
+`images:ubuntu/<版>/cloud` からゲストを起動し、DB の初期化や投稿の試験は別の VM で行います。
+
+同じ Incus プロジェクト `mstdn-ci` と `images:` リモートを設定した検証専用ホストで、
+リポジトリ直下から次を実行できます。CI 用の一時的な認証情報は
+[ジョブの環境変数](../.gitea/workflows/convergence.yml)と同じ名前で事前に渡します。
+初回と 2 回目のどちらで失敗したか、対象名と合わせて表示します。秘密を含み得る生のログは出力しません。
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  export GITHUB_OUTPUT=$(mktemp)
+  version=24.04
+  instance="mstdn-ci-${version/./}-$(date +%s)-$$"
+  cleanup_convergence() {
+    if grep -Fxq "name=$instance" "$GITHUB_OUTPUT"; then
+      incus delete --force "$instance" --project mstdn-ci
+    fi
+    rm -f "$GITHUB_OUTPUT"
+  }
+  trap cleanup_convergence EXIT
+  scripts/launch-convergence "$version" "$instance"
+  python3 scripts/converge_job.py "$instance"
+)
+```
+
+デバッグ用の `keep_instance=true` を選ぶ場合、残したインスタンスの削除も担当者が行います。
+テスト用のインベントリと Vault パスワードファイルは保持設定にかかわらず破棄します。

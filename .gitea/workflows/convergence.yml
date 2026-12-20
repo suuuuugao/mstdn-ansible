@@ -6,6 +6,11 @@ name: convergence
     - cron: '0 16 * * *'  # nightly 01:00 JST (16:00 UTC)
   workflow_dispatch:
     inputs:
+      ubuntu:
+        description: 'Ubuntu guest to run (all, 22.04, 24.04 or 26.04)'
+        type: choice
+        options: ['all', '22.04', '24.04', '26.04']
+        default: 'all'
       keep_instance:
         description: 'Keep instance for debug (true/false)'
         default: 'false'
@@ -16,26 +21,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: "2204", image: "ubuntu:22.04" }
-          - { os: "2404", image: "ubuntu:24.04" }
+          - {os: "2204", version: "22.04"}
+          - {os: "2404", version: "24.04"}
+          - {os: "2604", version: "26.04"}
     runs-on: incus-host
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set instance name
+      - name: Select guest and verify the requested Ubuntu release
         id: vars
-        run: echo "name=mstdn-ci-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
-
-      - name: Launch and configure instance
+        shell: bash
+        env:
+          SELECTED: ${{ github.event.inputs.ubuntu || 'all' }}
+          VERSION: ${{ matrix.version }}
+          INSTANCE: mstdn-ci-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          incus launch ${{ matrix.image }} ${{ steps.vars.outputs.name }} --project mstdn-ci
-          sleep 15
-          incus exec ${{ steps.vars.outputs.name }} --project mstdn-ci -- cloud-init status --wait 2>/dev/null || true
-          incus exec ${{ steps.vars.outputs.name }} --project mstdn-ci -- \
-            bash -c "printf 'precedence ::ffff:0:0/96  100\n' > /etc/gai.conf"
+          set -euo pipefail
+          case "$SELECTED" in all|22.04|24.04|26.04) ;; *) exit 2 ;; esac
+          if [[ $SELECTED == all || $SELECTED == "$VERSION" ]]; then
+            scripts/launch-convergence "$VERSION" "$INSTANCE"
+          else
+            echo "Unselected guest $VERSION, no convergence test executed"
+          fi
 
       - name: Verify initial setup and idempotency
+        if: steps.vars.outputs.name != ''
         shell: bash
         env:
           ANSIBLE_VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
