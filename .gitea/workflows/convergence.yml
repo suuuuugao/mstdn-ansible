@@ -35,72 +35,29 @@ jobs:
           incus exec ${{ steps.vars.outputs.name }} --project mstdn-ci -- \
             bash -c "printf 'precedence ::ffff:0:0/96  100\n' > /etc/gai.conf"
 
-      - name: Write vault password file
-        run: |
-          printf '%s' "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > /tmp/.vault_pass_ci
-          chmod 600 /tmp/.vault_pass_ci
-
-      - name: Create CI inventory
-        run: |
-          cat > /tmp/inventory-ci-${{ matrix.os }}.yml << INVENTORY
-          all:
-            hosts:
-              ${{ steps.vars.outputs.name }}:
-                ansible_connection: community.general.incus
-                ansible_incus_remote: local
-                ansible_incus_project: mstdn-ci
-                ansible_user: root
-                ansible_pipelining: false
-                ansible_become_flags: ''
-                ansible_become_method: su
-                mastodon_app_local_domain: 'mstdn-ci.example.com'
-                mastodon_redis_hostname: 'localhost'
-                mastodon_redis_port: '6379'
-                mastodon_pg_hostname: '/var/run/postgresql'
-                mastodon_pg_username: 'mastodon'
-                mastodon_pg_name: 'mastodon_production'
-                mastodon_pg_password: '${{ secrets.MASTODON_DB_PASSWORD }}'
-                mastodon_pg_port: '5432'
-                mastodon_es_enabled: 'false'
-                mastodon_smtp_server: 'localhost'
-                mastodon_smtp_port: '25'
-                mastodon_smtp_from_address: 'ci@mstdn-ci.example.com'
-                mastodon_s3_enabled: 'false'
-                mastodon_vapid_private_key: '${{ secrets.MASTODON_VAPID_PRIVATE_KEY }}'
-                mastodon_vapid_public_key: '${{ secrets.MASTODON_VAPID_PUBLIC_KEY }}'
-                mastodon_secret_key_base: '${{ secrets.MASTODON_SECRET_KEY_BASE }}'
-                mastodon_otp_secret: '${{ secrets.MASTODON_OTP_SECRET }}'
-                mastodon_active_record_encryption_deterministic_key: '${{ secrets.MASTODON_AR_DET_KEY }}'
-                mastodon_active_record_encryption_key_derivation_salt: '${{ secrets.MASTODON_AR_SALT }}'
-                mastodon_active_record_encryption_primary_key: '${{ secrets.MASTODON_AR_PRIMARY_KEY }}'
-                mastodon_ignore_restart_failure: true
-          INVENTORY
-
       - name: Verify initial setup and idempotency
         shell: bash
+        env:
+          ANSIBLE_VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+          MASTODON_DB_PASSWORD: ${{ secrets.MASTODON_DB_PASSWORD }}
+          MASTODON_VAPID_PRIVATE_KEY: ${{ secrets.MASTODON_VAPID_PRIVATE_KEY }}
+          MASTODON_VAPID_PUBLIC_KEY: ${{ secrets.MASTODON_VAPID_PUBLIC_KEY }}
+          MASTODON_SECRET_KEY_BASE: ${{ secrets.MASTODON_SECRET_KEY_BASE }}
+          MASTODON_OTP_SECRET: ${{ secrets.MASTODON_OTP_SECRET }}
+          MASTODON_AR_DET_KEY: ${{ secrets.MASTODON_AR_DET_KEY }}
+          MASTODON_AR_SALT: ${{ secrets.MASTODON_AR_SALT }}
+          MASTODON_AR_PRIMARY_KEY: ${{ secrets.MASTODON_AR_PRIMARY_KEY }}
         run: |
           set -euo pipefail
-          source ~/.local/ansible-venv/bin/activate
           cd "$GITHUB_WORKSPACE"
-          for attempt in 1 2; do
-            scripts/run-convergence "$attempt" "${{ steps.vars.outputs.name }}" \
-              "/tmp/inventory-ci-${{ matrix.os }}.yml" /tmp/.vault_pass_ci 2>&1 | tee "/tmp/run$attempt-${{ matrix.os }}.log"
-          done
-
-      - name: Upload logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ansible-logs-${{ matrix.os }}-${{ github.run_id }}
-          path: /tmp/run*.log
+          ~/.local/ansible-venv/bin/python scripts/converge_job.py "${{ steps.vars.outputs.name }}"
 
       - name: Cleanup (always)
         if: always()
+        env:
+          KEEP: ${{ github.event.inputs.keep_instance || 'false' }}
+          INSTANCE: ${{ steps.vars.outputs.name }}
         run: |
-          rm -f /tmp/.vault_pass_ci
-          KEEP=${{ github.event.inputs.keep_instance || 'false' }}
-          if [ "$KEEP" != "true" ]; then
-            incus delete --force ${{ steps.vars.outputs.name }} --project mstdn-ci || true
-          else
-            echo "Keeping instance for debug: ${{ steps.vars.outputs.name }}"
+          if [ -n "$INSTANCE" ] && [ "$KEEP" != "true" ]; then
+            incus delete --force "$INSTANCE" --project mstdn-ci
           fi
