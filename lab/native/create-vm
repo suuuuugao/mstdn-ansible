@@ -5,6 +5,8 @@ umask 077
 cd "$(dirname "$0")/../.."
 root=$PWD
 dir=${1:?New absolute directory outside this checkout}
+major=${LAB_POSTGRESQL_MAJOR:-14}
+[[ $major =~ ^[1-9][0-9]$ ]]
 image=$(realpath "${2:?Verified Jammy amd64 cloud image}")
 [[ $dir =~ ^/[a-zA-Z0-9_./-]+$ && $(realpath -m "$dir") != "$root"/* ]]
 case ${LAB_ACCEL:-kvm} in
@@ -33,7 +35,7 @@ Host lab
 CONFIG
 cat >hosts.ini <<CONFIG
 [native_mastodon_lab]
-jammy ansible_host=127.0.0.1 ansible_port=22473 ansible_user=tester ansible_ssh_private_key_file=$dir/lab_key ansible_ssh_common_args='-o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/known_hosts -o StrictHostKeyChecking=yes' ansible_python_interpreter=/usr/bin/python3
+jammy ansible_host=127.0.0.1 ansible_port=22473 ansible_user=tester ansible_ssh_private_key_file=$dir/lab_key ansible_ssh_common_args='-o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/known_hosts -o StrictHostKeyChecking=yes' ansible_python_interpreter=/usr/bin/python3 mastodon_postgresql_major=$major
 CONFIG
 echo 'instance-id: mastodon-jammy-drill' >meta-data
 cat >user-data <<CONFIG

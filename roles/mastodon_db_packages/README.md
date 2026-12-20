@@ -1,7 +1,7 @@
 mastodon_db_packages
 ====================
 
-PostgreSQL 公式 APT リポジトリ (PGDG) を追加し、PostgreSQL 15 と
+PostgreSQL 公式 APT リポジトリ (PGDG) を追加し、既定で PostgreSQL 15 と
 Mastodon が必要とするビルド依存パッケージをインストールする。
 
 対応 OS

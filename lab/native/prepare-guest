@@ -14,7 +14,9 @@ sha256sum -c "$root/inputs.sha256"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 apt-get -o Acquire::Retries=3 -o Acquire::Languages=none update
 read -ra packages < "$root/packages.txt"
-apt-get install --no-install-recommends -y "${packages[@]}" nginx postgresql-14 postgresql-client-14 redis-server rbenv
+major=${LAB_POSTGRESQL_MAJOR:-14}
+[[ $major =~ ^[1-9][0-9]$ ]]
+apt-get install --no-install-recommends -y "${packages[@]}" nginx "postgresql-$major" "postgresql-client-$major" redis-server rbenv
 systemctl disable --now redis-server
 install -d /opt/node /opt/ffmpeg-static /opt/native /build
 tar --no-same-owner -xf node.tar.xz -C /opt/node --strip-components=1

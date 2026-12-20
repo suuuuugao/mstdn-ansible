@@ -1,13 +1,20 @@
 ---
-- name: Check PostgreSQL package installed
-  ansible.builtin.apt:
-    name:
-      - postgresql-15
-  check_mode: true
+- name: Verify the exact local cluster before managing a database role
+  ansible.builtin.include_role:
+    name: mastodon_db_packages
+    tasks_from: cluster
+  vars:
+    mastodon_db_packages_allow_empty: false
 
-- name: Check PostgreSQL user exists
-  ansible.builtin.user:
-    name: postgres
-  check_mode: true
-  failed_when: mastodon_db_user_account.changed
-  register: mastodon_db_user_account
+- name: Check the running server major version through the provisioning socket
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    login_unix_socket: /var/run/postgresql
+    login_port: "{{ mastodon_pg_port | default(5432) }}"
+    query: "SELECT current_setting('server_version_num')::int / 10000 AS major"
+  register: mastodon_db_user_version
+  changed_when: false
+  failed_when: >-
+    mastodon_db_user_version.query_result[0].major | default(-1) | int != mastodon_postgresql_major | default(15) | int

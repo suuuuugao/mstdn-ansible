@@ -1,6 +1,6 @@
 [Unit]
 Description=Mastodon native test {{ item.name }}
-After=network.target postgresql@14-main.service lab-redis.service
+After=network.target postgresql@{{ mastodon_postgresql_major | default(14) }}-main.service lab-redis.service
 Requires=lab-redis.service
 [Service]
 User=mastodon
