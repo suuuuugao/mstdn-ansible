@@ -21,3 +21,6 @@ mastodon_restore_default_services:
 mastodon_restore_manage_services: true
 mastodon_restore_app_user: "{{ mastodon_app_user_name | default('mastodon') if mastodon_restore_use_app_settings | bool else 'mastodon' }}"
 mastodon_restore_app_group: "{{ mastodon_restore_app_user if mastodon_restore_use_app_settings | bool else 'mastodon' }}"
+
+# Keep a DBA-managed extension only when both the source and target contain it.
+mastodon_restore_preserve_pg_stat_statements: false
