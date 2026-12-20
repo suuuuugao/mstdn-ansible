@@ -4,6 +4,21 @@
 `mastodon_app_anyenv` などで Bundler と Yarn を用意してください。
 パスや並列数は [defaults](defaults/main.yml) で確認できます。
 
+## 対応 OS と必要変数
+
+対象は Ubuntu 22.04 / 24.04 です。既定のパス以外では `mastodon_app_path`、
+`mastodon_app_rbenv_root`、`mastodon_app_yarn_bin` を調整してください。
+`mastodon_app_bundle_jobs` の既定は 2 です。
+
+## 生成ファイル・ディレクトリとサービスへの影響
+
+`.bundle/config`、`vendor/bundle/`、`node_modules/` と Yarn の状態ファイルを管理します。
+低メモリビルドを選択した場合は `/usr/local/bin/mastodon-assets-5.0.4` を配布し、
+`public/` にアセットを生成します。systemd の停止確認のみ行い、再起動は呼び出し側が担当します。
+nginx の設定と PostgreSQL のスキーマは変更しません。
+
+## 使用 tags と再実行時の挙動
+
 `--tags mastodon_packages` でロール全体を実行します。個別タグは
 `mastodon_packages_` に以下の名前を付けます。
 

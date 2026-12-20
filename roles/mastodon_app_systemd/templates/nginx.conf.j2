@@ -1,0 +1,26 @@
+# Loopback upstream for a TLS-terminating proxy on this host.
+server {
+    listen 127.0.0.1:{{ mastodon_nginx_port | int }};
+    server_name {{ mastodon_app_local_domain }};
+    root {{ mastodon_app_path }}/public;
+    client_max_body_size 99m;
+    proxy_set_header Host {{ mastodon_app_local_domain }};
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+
+    location /api/v1/streaming {
+        proxy_pass http://127.0.0.1:{{ mastodon_app_streaming_port | int }};
+        proxy_http_version 1.1;
+        proxy_set_header Host {{ mastodon_app_local_domain }};
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+
+    location / { try_files $uri @mastodon; }
+    location @mastodon { proxy_pass http://127.0.0.1:{{ mastodon_app_web_port | int }}; }
+}

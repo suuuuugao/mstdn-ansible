@@ -10,6 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class RoleLayout(unittest.TestCase):
+    def test_install_entry_and_role_documentation(self):
+        entry, = yaml.safe_load((ROOT / "mastodon_setup.yml").read_text())
+        self.assertEqual(entry["ansible.builtin.import_playbook"], "playbooks/install.yml")
+        install, = yaml.safe_load((ROOT / entry["ansible.builtin.import_playbook"]).read_text())
+        for role in install["roles"]:
+            with self.subTest(role=role):
+                text = (ROOT / "roles" / role / "README.md").read_text().lower()
+                self.assertNotIn("a brief description", text)
+                for term in ("ubuntu", "必要変数", "生成ファイル", "systemd", "nginx",
+                             "postgresql", "再実行", "使用 tags"):
+                    self.assertIn(term, text)
+
     def test_tagged_imports(self):
         for name in ("anyenv", "config", "packages"):
             tasks = ROOT / f"roles/mastodon_app_{name}/tasks"

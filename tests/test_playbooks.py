@@ -1,6 +1,7 @@
 """Offline integration tests. Use a temporary inventory, no real services or sudo."""
 import json
 import os
+import pwd
 import subprocess
 import runpy
 import tempfile
@@ -107,6 +108,83 @@ class Playbooks(unittest.TestCase):
                               mastodon_healthcheck_extra_urls=[url + "204"],
                               mastodon_healthcheck_strict=True)
         return url
+
+    def test_update_retry_and_convergence(self):
+        url = self.mock_services()
+        origin, app = self.directory / "origin", self.directory / "live"
+        origin.mkdir()
+
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=fixture", "-c", "user.email=fixture@localhost.invalid",
+                            "-c", "commit.gpgsign=false", *args], cwd=origin, check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        git("init", "-q", "-b", "main")
+        source = origin / "lib/mastodon/version.rb"
+        source.parent.mkdir(parents=True)
+        for version in ("4.7.10", "5.0.0", "5.0.4"):
+            source.write_text("".join(f"    def {k}\n      {v}\n    end\n"
+                                      for k, v in zip(("major", "minor", "patch"), version.split("."))))
+            git("add", ".")
+            git("commit", "-qm", version)
+            git("tag", "v" + version)
+        git("clone", "-qb", "v4.7.10", str(origin), str(app))
+        env = app / ".env.production"
+        env.write_text("LOCAL_DOMAIN=untouched.test\n")
+        log = self.directory / "trace"
+        marker = app / ".git/mastodon-update.json"
+
+        def simulate(name, body):
+            exe = self.directory / name
+            exe.parent.mkdir(parents=True, exist_ok=True)
+            exe.write_text(f'#!/bin/sh\necho "${{0##*/}} $* ${{SKIP_POST_DEPLOYMENT_MIGRATIONS:-normal}}" >> "{log}"\n{body}\n')
+            exe.chmod(0o700)
+
+        simulate("systemctl", 'if [ "$1" = show ]; then echo loaded; fi')
+        simulate("ruby/versions/4.0.10/bin/ruby", "exit 0")
+        simulate("ruby/shims/bundle", 'if [ "$3" = db:migrate ] && [ -f fail-db ]; then exit 2; fi')
+        simulate("yarn", 'if [ "$1" = install ]; then mkdir -p node_modules; touch node_modules/.yarn-state.yml; fi')
+        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v5.0.0",
+                              mastodon_app_user_name=pwd.getpwuid(os.getuid()).pw_name,
+                              mastodon_app_repository=str(origin), mastodon_app_services=["drill-web", "drill-worker"],
+                              mastodon_app_rbenv_root=str(self.directory / "ruby"), mastodon_update_health_retries=0,
+                              mastodon_app_yarn_bin=str(self.directory / "yarn"))
+        self.run_play("update")
+        self.assertFalse(marker.exists())
+        self.assertNotIn("restart", log.read_text())
+
+        (app / "fail-db").touch()
+        failed = self.run_play("update", success=False, check=False)
+        self.assertIn("Apply pre-deployment", failed)
+        self.assertIn("two_phase", json.loads(marker.read_text())["steps"])
+        self.assertNotIn("restart", log.read_text())
+        (app / "fail-db").unlink()
+        self.variables["mastodon_app_version"] = "v5.0.4"
+        self.assertIn("finish the interrupted upgrade", self.run_play("update", success=False))
+        self.variables.update(mastodon_app_version="v5.0.0", mastodon_healthcheck_http_url=url + "503")
+        self.run_play("update", success=False, check=False)
+        self.assertIn("systemctl restart -- drill-web drill-worker", log.read_text())
+        self.assertNotIn("db:migrate normal", log.read_text())
+        self.assertTrue(marker.exists())
+
+        self.variables["mastodon_healthcheck_http_url"] = url + "200"
+        log.write_text("")
+        self.run_play("update", check=False)
+        trace = log.read_text()
+        order = ["yarn install --immutable", "assets:precompile", "db:migrate true",
+                 "systemctl restart", "systemctl is-active", "db:migrate normal"]
+        offsets = [trace.index(s) for s in order]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertFalse(marker.exists())
+        self.assertEqual(env.read_text(), "LOCAL_DOMAIN=untouched.test\n")
+        self.assertIn("changed=0", self.run_play("update", check=False))
+        self.assertEqual(log.read_text(), trace)
+
+        self.variables["mastodon_app_version"] = "v5.0.4"
+        log.write_text("")
+        self.run_play("update", check=False)
+        self.assertEqual(log.read_text().count("db:migrate"), 1)
+        self.assertLess(log.read_text().index("db:migrate normal"), log.read_text().index("systemctl restart"))
 
     def test_staging(self):
         self.mock_services()
