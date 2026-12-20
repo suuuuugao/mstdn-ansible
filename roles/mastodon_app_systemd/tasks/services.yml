@@ -1,0 +1,70 @@
+---
+- name: Validate service parameters before installing files
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_path is match('^/[a-zA-Z0-9_./-]+$') and mastodon_app_path != '/'
+      - mastodon_app_user_name is match('^[a-z_][a-z0-9_-]*$') and mastodon_app_user_name != 'root'
+      - mastodon_app_rbenv_root is match('^/[a-zA-Z0-9_./-]+$')
+      - mastodon_app_systemd_node_dir is match('^/[a-zA-Z0-9_./-]+$')
+      - (mastodon_app_nodenv_root | default(mastodon_app_anyenv_path ~ '/envs/nodenv')) is match('^/[a-zA-Z0-9_./-]+$')
+      - 1 <= mastodon_app_web_port | int <= 65535
+      - 1 <= mastodon_app_streaming_port | int <= 65535
+      - mastodon_app_web_port | int != mastodon_app_streaming_port | int
+      - mastodon_app_sidekiq_concurrency | int > 0
+      - not (mastodon_manage_systemd | bool) or mastodon_sys_copyfiles is not defined
+      - mastodon_app_systemd_units | map(attribute='name') | unique | length == mastodon_app_systemd_units | length
+    fail_msg: Check paths, service ports and units. Replace legacy mastodon_sys_copyfiles or disable mastodon_manage_systemd.
+
+- name: Check service names before using them as filenames
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[A-Za-z0-9][A-Za-z0-9_@.-]*$') and not item.name.endswith('.service')
+      - item.kind in ['web', 'sidekiq', 'streaming']
+      - item.name in mastodon_app_services
+  loop: "{{ mastodon_app_systemd_units }}"
+  when: mastodon_manage_systemd | bool
+
+- name: Validate the loopback nginx site
+  ansible.builtin.assert:
+    that:
+      - mastodon_app_local_domain is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*$')
+      - mastodon_nginx_site is match('^[a-zA-Z0-9][a-zA-Z0-9_-]*$')
+      - 1 <= mastodon_nginx_port | int <= 65535
+      - mastodon_nginx_port | int not in [mastodon_app_web_port | int, mastodon_app_streaming_port | int]
+  when: mastodon_manage_nginx | bool
+
+- name: Install the configuration validator
+  ansible.builtin.copy:
+    src: validate-config
+    dest: /usr/local/sbin/mastodon-validate-config
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Render and validate each application unit
+  ansible.builtin.template:
+    src: mastodon.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "/usr/local/sbin/mastodon-validate-config {{ item.name }}.service %s"
+  become: true
+  loop: "{{ mastodon_app_systemd_units }}"
+  when: mastodon_manage_systemd | bool
+  notify:
+    - Reload systemd daemon
+    - Restart Mastodon services
+
+- name: Render and validate the local nginx reverse proxy
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "/etc/nginx/conf.d/{{ mastodon_nginx_site }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/local/sbin/mastodon-validate-config nginx %s
+  become: true
+  when: mastodon_manage_nginx | bool
+  notify: Reload Mastodon nginx site

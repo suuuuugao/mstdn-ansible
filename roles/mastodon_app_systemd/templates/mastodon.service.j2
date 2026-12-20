@@ -1,0 +1,40 @@
+[Unit]
+Description=Mastodon {{ item.kind }}
+After=network.target postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User={{ mastodon_app_user_name }}
+WorkingDirectory={{ mastodon_app_path }}
+Environment="PATH={{ mastodon_app_rbenv_root }}/shims:{{ mastodon_app_systemd_node_dir }}:/usr/local/bin:/usr/bin:/bin"
+Environment="RBENV_ROOT={{ mastodon_app_rbenv_root }}"
+Environment="NODENV_ROOT={{ mastodon_app_nodenv_root | default(mastodon_app_anyenv_path ~ '/envs/nodenv') }}"
+Environment="RAILS_ENV=production" "NODE_ENV=production" "MALLOC_ARENA_MAX=2"
+{% if item.kind == 'web' %}
+Environment="BIND=127.0.0.1" "PORT={{ mastodon_app_web_port | int }}"
+ExecStart={{ mastodon_app_rbenv_root }}/shims/bundle exec puma -C config/puma.rb
+ExecReload=/bin/kill -USR1 $MAINPID
+{% elif item.kind == 'sidekiq' %}
+Environment="DB_POOL={{ mastodon_app_sidekiq_concurrency | int }}"
+ExecStart={{ mastodon_app_rbenv_root }}/shims/bundle exec sidekiq -c {{ mastodon_app_sidekiq_concurrency | int }}
+{% elif item.kind == 'streaming' %}
+Environment="BIND=127.0.0.1" "PORT={{ mastodon_app_streaming_port | int }}"
+ExecStart={{ mastodon_app_systemd_node_dir }}/node ./streaming/index.js
+LimitNOFILE=65536
+{% endif %}
+TimeoutStopSec=45
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadWritePaths={{ mastodon_app_path }}
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

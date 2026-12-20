@@ -1,3 +1,5 @@
 ---
-- name: Include tasks
-  ansible.builtin.include_tasks: copy_config.yml
+- name: Configure host services
+  ansible.builtin.import_tasks: services.yml
+  when: mastodon_manage_systemd | bool or mastodon_manage_nginx | bool
+  tags: [mastodon_services]

@@ -1,10 +1,21 @@
 ---
 mastodon_app_path: /home/mastodon/live
-mastodon_sys_copyfiles:
-  - src: "{{ mastodon_app_path }}/dist/mastodon-web.service"
-    dest: /etc/systemd/system/
-  - src: "{{ mastodon_app_path }}/dist/mastodon-sidekiq.service"
-    dest: /etc/systemd/system/
-
-mastodon_app_services: [mastodon-web, mastodon-sidekiq, mastodon-streaming]
+mastodon_app_user_name: mastodon
+mastodon_app_anyenv_path: "/home/{{ mastodon_app_user_name }}/.anyenv"
+mastodon_app_rbenv_root: "{{ mastodon_app_anyenv_path }}/envs/rbenv"
+mastodon_app_systemd_node_dir: "{{ mastodon_app_node_bin_dir | default(mastodon_app_anyenv_path ~ '/envs/nodenv/shims') }}"
+mastodon_app_web_port: 3000
+mastodon_app_streaming_port: 4000
+mastodon_app_sidekiq_concurrency: 5
+mastodon_manage_systemd: true
+mastodon_app_systemd_units:
+  - {name: mastodon-web, kind: web}
+  - {name: mastodon-sidekiq, kind: sidekiq}
+  - {name: mastodon-streaming, kind: streaming}
+mastodon_app_services: "{{ mastodon_app_systemd_units | map(attribute='name') | list }}"
 mastodon_ignore_restart_failure: false
+
+# Local upstream for an existing TLS proxy. Do not replace an existing public vhost.
+mastodon_manage_nginx: false
+mastodon_nginx_port: 8080
+mastodon_nginx_site: mastodon

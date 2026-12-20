@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+case "$1" in
+  *.service)
+    cp -- "$2" "$work/$1"
+    systemd-analyze verify --man=no "$work/$1"
+    ;;
+  nginx)
+    cp -- "$2" "$work/site.conf"
+    printf 'events {}\nhttp { include %s/site.conf; }\n' "$work" > "$work/nginx.conf"
+    nginx -t -c "$work/nginx.conf"
+    ;;
+  *) exit 2 ;;
+esac
