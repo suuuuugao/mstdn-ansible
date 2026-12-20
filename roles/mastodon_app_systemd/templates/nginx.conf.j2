@@ -2,6 +2,9 @@
 server {
     listen 127.0.0.1:{{ mastodon_nginx_port | int }};
     server_name {{ mastodon_app_local_domain }};
+{% if mastodon_nginx_maintenance | bool %}
+    if (-f {{ mastodon_maintenance_marker }}) { return 503 "Mastodon maintenance in progress"; }
+{% endif %}
     root {{ mastodon_app_path }}/public;
     client_max_body_size 99m;
     proxy_set_header Host {{ mastodon_app_local_domain }};

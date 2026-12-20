@@ -2,6 +2,7 @@
 
 ## 未リリース
 
+- #73 でメンテナンス表示の確認をサービス停止前に移動。既存サイトには[専用の nginx 条件](roles/mastodon_maintenance/README.md)が必要です。
 ### 運用ロードマップの残件
 
 - #7 で systemd の 3 種類のユニットと任意の nginx 設定をテンプレート化。旧 `mastodon_sys_copyfiles` の利用者は[移行方法](roles/mastodon_app_systemd/README.md)を参照。

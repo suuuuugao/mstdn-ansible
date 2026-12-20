@@ -1,72 +1,113 @@
 ---
-- name: Enable maintenance mode
-  when: mastodon_maintenance_enable | bool
+- name: Require explicit maintenance settings
+  ansible.builtin.assert:
+    that:
+      - mastodon_maintenance_enable | string | lower in ['true', 'false']
+      - mastodon_app_local_domain is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*$')
+      - mastodon_maintenance_marker is abs and mastodon_maintenance_marker != '/'
+      - mastodon_maintenance_services is sequence and mastodon_maintenance_services is not string
+      - mastodon_maintenance_services | length > 0
+      - mastodon_maintenance_services | reject('match', '^[a-zA-Z0-9][a-zA-Z0-9@._-]*$') | list | length == 0
+      - mastodon_maintenance_health_urls is sequence and mastodon_maintenance_health_urls is not string
+      - mastodon_maintenance_health_urls | length > 0
+
+- name: Check nginx before changing the marker or services
+  ansible.builtin.command: nginx -t
+  become: true
+  changed_when: false
+  check_mode: false
+
+- name: Identify an existing maintenance marker
+  ansible.builtin.stat:
+    path: "{{ mastodon_maintenance_marker }}"
+    checksum_algorithm: sha256
+    get_mime: false
+  become: true
+  register: mastodon_maintenance_file
+
+- name: Refuse to replace or remove an unrelated file
+  ansible.builtin.assert:
+    that:
+      - mastodon_maintenance_file.stat.isreg | default(false)
+      - mastodon_maintenance_file.stat.checksum == (mastodon_app_local_domain | hash('sha256'))
+  when: mastodon_maintenance_file.stat.exists
+
+- name: Enable maintenance
+  become: true
+  when: mastodon_maintenance_enable | bool and not ansible_check_mode
   block:
+    - name: Publish and verify the maintenance response
+      block:
+        - name: Publish the site marker without replacing files
+          ansible.builtin.copy:
+            dest: "{{ mastodon_maintenance_marker }}"
+            content: "{{ mastodon_app_local_domain }}"
+            force: false
+            mode: "0644"
+          register: mastodon_maintenance_published
+
+        - name: Verify the selected nginx site before stopping services
+          ansible.builtin.uri:
+            url: "{{ mastodon_maintenance_proxy_url }}"
+            headers:
+              Host: "{{ mastodon_app_local_domain }}"
+            follow_redirects: none
+            use_proxy: false
+            return_content: true
+            status_code: 503
+            timeout: 5
+          register: mastodon_maintenance_response
+          failed_when: >-
+            mastodon_maintenance_response.status | default(-1) != 503 or
+            mastodon_maintenance_response.content | default('') != 'Mastodon maintenance in progress'
+      rescue:
+        - name: Roll back only a newly created marker
+          ansible.builtin.file:
+            path: "{{ mastodon_maintenance_marker }}"
+            state: absent
+          when: mastodon_maintenance_published is changed  # noqa: no-handler -- rescue must undo the marker immediately
+
+        - name: Stop the play with services untouched
+          ansible.builtin.fail:
+            msg: Verify the nginx maintenance rule and proxy URL. Application services were not stopped.
+
     - name: Stop Mastodon services
-      ansible.builtin.systemd:
+      ansible.builtin.systemd_service:
         name: "{{ item }}"
         state: stopped
       loop: "{{ mastodon_maintenance_services }}"
-      become: true
 
-    - name: Deploy maintenance page
-      ansible.builtin.copy:
-        content: |
-          <!DOCTYPE html>
-          <html lang="ja">
-          <head><meta charset="UTF-8"><title>Maintenance</title></head>
-          <body>
-          <h1>メンテナンス中</h1>
-          <p>只今メンテナンス中です。しばらくお待ちください。</p>
-          </body>
-          </html>
-        dest: "{{ mastodon_maintenance_page_dest }}"
-        owner: www-data
-        group: www-data
-        mode: "0644"
-      become: true
-
-    - name: Enable maintenance nginx config
-      ansible.builtin.template:
-        src: maintenance.nginx.conf.j2
-        dest: "{{ mastodon_maintenance_nginx_available_dir }}/maintenance"
-        owner: root
-        group: root
-        mode: "0644"
-      become: true
-
-    - name: Show maintenance mode enabled
-      ansible.builtin.debug:
-        msg: "Maintenance mode ENABLED. Mastodon services stopped."
-
-- name: Disable maintenance mode
-  when: not (mastodon_maintenance_enable | bool)
+- name: Resume only a site in maintenance
+  when: not (mastodon_maintenance_enable | bool) and mastodon_maintenance_file.stat.exists and not ansible_check_mode
   block:
-    - name: Start Mastodon services
-      ansible.builtin.systemd:
+    - name: Start Mastodon services behind the maintenance response
+      ansible.builtin.systemd_service:
         name: "{{ item }}"
         state: started
+      become: true
       loop: "{{ mastodon_maintenance_services }}"
-      become: true
 
-    - name: Remove maintenance page
+    - name: Wait for the application directly while keeping the marker
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        status_code: [200, 204]
+        follow_redirects: none
+        use_proxy: false
+        timeout: 5
+      loop: "{{ mastodon_maintenance_health_urls }}"
+      register: mastodon_maintenance_backend
+      until: mastodon_maintenance_backend.status | default(-1) in [200, 204]
+      retries: 20
+      delay: 3
+
+    - name: Require all selected services to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, --quiet, --, "{{ item }}"]
+      changed_when: false
+      loop: "{{ mastodon_maintenance_services }}"
+
+    - name: Resume nginx routing
       ansible.builtin.file:
-        path: "{{ mastodon_maintenance_page_dest }}"
+        path: "{{ mastodon_maintenance_marker }}"
         state: absent
       become: true
-
-    - name: Remove maintenance nginx config
-      ansible.builtin.file:
-        path: "{{ mastodon_maintenance_nginx_available_dir }}/maintenance"
-        state: absent
-      become: true
-
-    - name: Reload nginx
-      ansible.builtin.systemd:
-        name: nginx
-        state: reloaded
-      become: true
-
-    - name: Show maintenance mode disabled
-      ansible.builtin.debug:
-        msg: "Maintenance mode DISABLED. Mastodon services started."

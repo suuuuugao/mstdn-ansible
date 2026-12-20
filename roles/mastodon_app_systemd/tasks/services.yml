@@ -29,6 +29,7 @@
     that:
       - mastodon_app_local_domain is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*$')
       - mastodon_nginx_site is match('^[a-zA-Z0-9][a-zA-Z0-9_-]*$')
+      - not (mastodon_nginx_maintenance | bool) or mastodon_maintenance_marker is match('^/etc/nginx/[a-zA-Z0-9_-]+[.]maintenance$')
       - 1 <= mastodon_nginx_port | int <= 65535
       - mastodon_nginx_port | int not in [mastodon_app_web_port | int, mastodon_app_streaming_port | int]
   when: mastodon_manage_nginx | bool
