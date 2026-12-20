@@ -13,3 +13,27 @@ mastodon_app_anyenv_bundler_version: >-
   {{ (mastodon_app_anyenv_lock.content | b64decode).split('BUNDLED WITH') | last | trim }}
 mastodon_app_anyenv_yarn_version: >-
   {{ (mastodon_app_anyenv_package.content | b64decode | from_json).packageManager.split('+')[0].split('@') | last }}
+
+mastodon_app_anyenv_build_packages:
+  - git
+  - libatomic1
+  - build-essential
+  - zlib1g-dev
+  - libssl-dev
+  - libffi-dev
+  - libyaml-dev
+  - libjemalloc-dev
+  - libxml2-dev
+  - libxslt1-dev
+  - libprotobuf-dev
+  - protobuf-compiler
+  - pkg-config
+  - autoconf
+  - bison
+  - libidn-dev
+  - libicu-dev
+  - libreadline-dev
+  - libgmp-dev
+  - libgdbm-dev
+  - libsqlite3-dev
+  - liblzma-dev

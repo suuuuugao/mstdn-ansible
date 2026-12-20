@@ -27,7 +27,7 @@ mastodon_sys_packages
 - `curl`
 - `wget`
 - `gnupg`
-- `apt-transport-https`
+- `git`
 - `lsb-release`
 - `ca-certificates`
 - `acl`

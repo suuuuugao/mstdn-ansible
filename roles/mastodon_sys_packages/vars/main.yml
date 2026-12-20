@@ -3,7 +3,7 @@ mastodon_sys_packages_list:
   - curl
   - wget
   - gnupg
-  - apt-transport-https
+  - git
   - lsb-release
   - ca-certificates
   - acl

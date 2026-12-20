@@ -3,29 +3,7 @@ mastodon_db_packages_key_url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
 mastodon_db_packages_legacy_source: "deb http://apt.postgresql.org/pub/repos/apt {{ ansible_facts.distribution_release }}-pgdg main"
 
 mastodon_db_packages_list:
-#  - imagemagick
-#  - ffmpeg
-  - libpq-dev
-  - libxml2-dev
-  - libxslt1-dev
-#  - file
-  - git-core
-  - libprotobuf-dev
-  - protobuf-compiler
-  - pkg-config
-  - autoconf
-  - bison
-#  - libreadline6-dev
-#  - libncurses5-dev
-#  - libgdbm-dev
-#  - nginx
-#  - redis-server
-#  - redis-tools
   - "postgresql-{{ mastodon_postgresql_major }}"
   - "postgresql-client-{{ mastodon_postgresql_major }}"
-#  - postgresql-contrib # ポスグレの最新版(開発版)
   - python3-psycopg2
-#  - certbot
-#  - python3-certbot-nginx
-  - libidn11-dev
-  - libicu-dev
+  - libpq-dev
