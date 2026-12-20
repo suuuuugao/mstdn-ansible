@@ -76,35 +76,16 @@ jobs:
                 mastodon_ignore_restart_failure: true
           INVENTORY
 
-      - name: Run ansible (run1)
+      - name: Verify initial setup and idempotency
+        shell: bash
         run: |
+          set -euo pipefail
           source ~/.local/ansible-venv/bin/activate
-          cd $GITHUB_WORKSPACE
-          ansible-playbook mastodon_setup.yml \
-            -i /tmp/inventory-ci-${{ matrix.os }}.yml \
-            --limit ${{ steps.vars.outputs.name }} \
-            --vault-password-file /tmp/.vault_pass_ci \
-            -v 2>&1 | tee /tmp/run1-${{ matrix.os }}.log | tail -30
-          if grep -q 'failed=[1-9]' /tmp/run1-${{ matrix.os }}.log; then
-            echo "FAILED: run1 failed > 0"
-            exit 1
-          fi
-
-      - name: Run ansible (run2 idempotency check)
-        run: |
-          source ~/.local/ansible-venv/bin/activate
-          cd $GITHUB_WORKSPACE
-          ansible-playbook mastodon_setup.yml \
-            -i /tmp/inventory-ci-${{ matrix.os }}.yml \
-            --limit ${{ steps.vars.outputs.name }} \
-            --vault-password-file /tmp/.vault_pass_ci \
-            -v 2>&1 | tee /tmp/run2-${{ matrix.os }}.log | tail -30
-          if sed -n '/PLAY RECAP/,$p' /tmp/run2-${{ matrix.os }}.log | grep -qE 'changed=[1-9]'; then
-            echo "FAILED: run2 changed > 0 (idempotency failure)"
-            cat /tmp/run2-${{ matrix.os }}.log
-            exit 1
-          fi
-          echo "OK: run2 changed=0"
+          cd "$GITHUB_WORKSPACE"
+          for attempt in 1 2; do
+            scripts/run-convergence "$attempt" "${{ steps.vars.outputs.name }}" \
+              "/tmp/inventory-ci-${{ matrix.os }}.yml" /tmp/.vault_pass_ci 2>&1 | tee "/tmp/run$attempt-${{ matrix.os }}.log"
+          done
 
       - name: Upload logs on failure
         if: failure()
