@@ -1,15 +1,7 @@
 ---
 - name: Install the runtime build dependencies
   ansible.builtin.apt:
-    name:
-      - git
-      - libatomic1
-      - build-essential
-      - zlib1g-dev
-      - libssl-dev
-      - libffi-dev
-      - libyaml-dev
-      - libjemalloc-dev
+    name: "{{ mastodon_app_anyenv_build_packages }}"
     cache_valid_time: 3600
     state: present
   become: true

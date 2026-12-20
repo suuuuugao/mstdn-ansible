@@ -2,7 +2,7 @@ mastodon_db_packages
 ====================
 
 PostgreSQL 公式 APT リポジトリ (PGDG) を追加し、既定で PostgreSQL 15 と
-Mastodon が必要とするビルド依存パッケージをインストールする。
+DB クライアントと接続に必要なパッケージをインストールする。
 
 対応 OS
 -------
@@ -26,10 +26,9 @@ Mastodon が必要とするビルド依存パッケージをインストール�
 - `postgresql-15`
 - `libpq-dev`
 - `python3-psycopg2`
-- `libxml2-dev`, `libxslt1-dev`
-- `libprotobuf-dev`, `protobuf-compiler`
-- `pkg-config`, `autoconf`, `bison`
-- `libidn11-dev`, `libicu-dev`
+- `postgresql-client-15`
+
+アプリのビルド依存は [anyenv ロール](../mastodon_app_anyenv/vars/main.yml) で導入します。
 
 生成ファイル・ディレクトリ
 --------------------------
