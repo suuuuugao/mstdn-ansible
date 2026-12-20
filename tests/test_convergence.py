@@ -39,4 +39,43 @@ class Convergence(unittest.TestCase):
     def test_cleanup_always(self):
         steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
         self.assertEqual(steps[-1]['if'], 'always()')
-        self.assertIn('scripts/run-convergence', WORKFLOW.read_text())
+        self.assertIn('scripts/converge_job.py', WORKFLOW.read_text())
+
+    def test_parallel_cleanup(self):
+        import runpy
+        import sys
+
+        secrets = runpy.run_path(str(ROOT / 'scripts/converge_job.py'))['CREDENTIALS']
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / 'ansible-playbook'
+            fake.write_text('''#!/bin/bash
+set -eu
+test -f "$3"
+test "$(stat -c %a "$3")" = 600
+test "$(stat -c %a "$7")" = 600
+test "$(cat "$7")" = "private-$5"
+grep -q "private-$5" "$3"
+echo "$3" >> "$TMPDIR/paths"
+echo "private-$5"
+sleep 0.1
+echo "PLAY RECAP *****"
+echo "$5 : ok=8 changed=0 unreachable=0 failed=0"
+exit "$STATUS"
+''')
+            fake.chmod(0o700)
+            jobs = []
+            for attempt in (1, 2):
+                host = f'mstdn-ci-2404-123-{attempt}'
+                values = {key: 'private-' + host for key in [*secrets.values(), 'ANSIBLE_VAULT_PASSWORD']}
+                jobs.append(subprocess.Popen(
+                    [sys.executable, 'scripts/converge_job.py', host], cwd=ROOT, text=True,
+                    env=dict(os.environ, **values, TMPDIR=tmp, PATH=tmp + ':' + os.environ['PATH'],
+                             STATUS=str(attempt - 1)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+            for status, job in enumerate(jobs):
+                output, _ = job.communicate(timeout=15)
+                self.assertNotIn('private-', output)
+                self.assertEqual(job.returncode, status, output)
+            paths = set((Path(tmp) / 'paths').read_text().splitlines())
+            self.assertEqual(len(paths), 2)
+            for name in paths:
+                self.assertFalse(Path(name).parent.exists())
