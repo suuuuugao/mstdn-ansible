@@ -19,3 +19,5 @@ mastodon_ignore_restart_failure: false
 mastodon_manage_nginx: false
 mastodon_nginx_port: 8080
 mastodon_nginx_site: mastodon
+mastodon_nginx_maintenance: false
+mastodon_maintenance_marker: "/etc/nginx/{{ mastodon_nginx_site }}.maintenance"

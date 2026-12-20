@@ -9,6 +9,7 @@ Ubuntu 上で [Mastodon](https://joinmastodon.org/) をソースから構築し�
 
 | 目的 | Playbook | 対象ホストへの操作 |
 |---|---|---|
+| [メンテナンスを切り替える](roles/mastodon_maintenance/README.md) | [maintenance.yml](playbooks/maintenance.yml) | 対象サイトの 503 表示を確認して停止し、復帰時は稼働確認後に表示を解除 |
 | [稼働状態を確認する](#稼働確認) | [check.yml](playbooks/check.yml) | systemd、PostgreSQL、Redis、HTTP を検査 |
 | [更新内容を調べる](#更新計画) | [plan.yml](playbooks/plan.yml) | ソースの版、途中のリリース、必要なランタイムを確認 |
 | [バックアップを取る](#バックアップと復元の事前確認) | [backup.yml](playbooks/backup.yml) | 対象ホストに新しい世代を保存 |

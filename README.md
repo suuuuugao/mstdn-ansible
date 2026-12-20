@@ -9,6 +9,7 @@ Start with [setup](#setup). For a running instance, go to [health checks](#healt
 
 | Task | Playbook | What happens on the host |
 |---|---|---|
+| [Switch maintenance mode](roles/mastodon_maintenance/README.md) | [maintenance.yml](playbooks/maintenance.yml) | Verify a site-specific 503 before stopping services and check backends before resuming traffic |
 | [Check a running instance](#health-checks) | [check.yml](playbooks/check.yml) | Probe systemd, PostgreSQL, Redis and HTTP endpoints |
 | [Review a target release](#plan-an-upgrade) | [plan.yml](playbooks/plan.yml) | Read the source version, intervening releases and runtime requirements |
 | [Take a backup](#back-up-and-verify-a-snapshot) | [backup.yml](playbooks/backup.yml) | Write a new snapshot to the target host |

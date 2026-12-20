@@ -1,0 +1,13 @@
+---
+- name: Switch one site's maintenance response
+  hosts: all
+  gather_facts: false
+  pre_tasks:
+    - name: Require one target and an explicit action
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - mastodon_maintenance_enable is defined
+          - mastodon_maintenance_enable | string | lower in ['true', 'false']
+  roles:
+    - mastodon_maintenance
