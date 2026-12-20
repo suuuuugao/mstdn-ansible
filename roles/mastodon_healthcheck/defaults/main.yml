@@ -1,13 +1,10 @@
 ---
-mastodon_healthcheck_db_name: "mastodon_production"
+mastodon_healthcheck_db_name: "{{ mastodon_pg_name | default('mastodon_production') }}"
 mastodon_healthcheck_db_user: "mastodon"
-mastodon_healthcheck_redis_host: "127.0.0.1"
-mastodon_healthcheck_redis_port: 6379
-mastodon_healthcheck_http_url: "http://localhost:3000/health"
-mastodon_healthcheck_services:
-  - mastodon-web
-  - mastodon-sidekiq
-  - mastodon-streaming
+mastodon_healthcheck_redis_host: "{{ mastodon_redis_hostname | default('127.0.0.1') }}"
+mastodon_healthcheck_redis_port: "{{ mastodon_redis_port | default(6379) }}"
+mastodon_healthcheck_http_url: "http://localhost:{{ mastodon_app_web_port | default(3000) }}/health"
+mastodon_healthcheck_services: "{{ mastodon_app_services | default(['mastodon-web', 'mastodon-sidekiq', 'mastodon-streaming']) }}"
 
 mastodon_healthcheck_db_mode: query
 mastodon_healthcheck_extra_urls: []

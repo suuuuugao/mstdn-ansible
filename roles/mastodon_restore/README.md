@@ -29,3 +29,5 @@ ansible-playbook -i inventory.yml playbooks/restore.yml --limit HOST --check \
 `PG_MAJOR=14 bash tests/restore-drill.sh` または `PG_MAJOR=16 bash tests/restore-drill.sh` で
 ネットワークを切った一時 Docker コンテナとダミーデータを使います。実際の DB 上書き、破損時の拒否、
 DB 復元失敗、ファイル内容の一致を確認します。ホストの systemd、sudo、SSH は使いません。
+
+[共通設定の継承と既存環境の移行](../../docs/operations.md#共通設定と運用ロールの優先順位)も参照してください。

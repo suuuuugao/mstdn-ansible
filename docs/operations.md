@@ -61,6 +61,20 @@ Docker が使える環境では `PG_MAJOR=14 bash tests/restore-drill.sh` と
 `PG_MAJOR=16 bash tests/restore-drill.sh` で、ネットワークから隔離した PostgreSQL の復元も確認できます。
 GitHub Actions の検証ジョブは公開リポジトリの標準 Ubuntu ランナーで実行します。
 
+## 共通設定と運用ロールの優先順位
+
+各ロール専用の設定を明示すると共通設定より優先します。移行前と同じ操作先を固定したい場合は、該当のロール変数に旧値を指定します。
+
+| 操作 | ロール専用の指定がない場合 |
+|---|---|
+| バックアップ | `mastodon_pg_name` と `mastodon_app_path` を参照 |
+| 稼働確認 | DB 名、`mastodon_redis_hostname`、Redis ポート、Web ポート、`mastodon_app_services` を参照 |
+| メンテナンス | `mastodon_app_services` を参照 |
+| 復元 | 従来の復元先を維持。`mastodon_restore_use_app_settings: true` の場合に限り DB 名、アプリパス、アプリ所有者とサービス一覧を参照 |
+
+共通設定もない場合は各ロールの従来の既定値を用います。DB 操作を行う OS ユーザーは DB ロール名から推測しません。
+別のホストへの復元では各復元先を固定し、必ず `--check` で確認してください。
+
 ## 構築前の読み取り専用チェック
 
 新規構築で使うインベントリ、設定、Vault を指定して、次のコマンドで対象 OS と設定を確認できます。
