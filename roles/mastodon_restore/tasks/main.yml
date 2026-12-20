@@ -1,126 +1,28 @@
 ---
-- name: Validate restore inputs before accessing the snapshot
-  ansible.builtin.assert:
-    that:
-      - ansible_check_mode or mastodon_restore_confirm | bool
-      - mastodon_restore_backup_timestamp is match('^[A-Za-z0-9][A-Za-z0-9_.-]*$')
-      - mastodon_restore_backup_dir is abs
-      - mastodon_restore_target_db is match('^[A-Za-z_][A-Za-z0-9_]*$')
-      - not (mastodon_restore_manage_services | bool) or mastodon_restore_services | length > 0
-    fail_msg: Check mastodon_restore_confirm, snapshot name, restore database and service list
-
-- name: Locate selected snapshot
-  ansible.builtin.set_fact:
-    mastodon_restore_src: "{{ mastodon_restore_backup_dir }}/{{ mastodon_restore_backup_timestamp }}"
-
-- name: Verify all five files and archive formats before stopping services
-  become: true
-  ansible.builtin.shell:
-    chdir: "{{ mastodon_restore_src }}"
-    executable: /bin/bash
-    cmd: |
-      set -euo pipefail
-      for dir in . ..; do
-        test "$(stat -c '%a:%u' "$dir")" = "700:$(id -u)"
-      done
-      test ! -L {{ mastodon_restore_src | quote }}
-      test ! -L {{ mastodon_restore_backup_dir | quote }}
-      set -- database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz
-      for file in "$@" SHA256SUMS; do
-        test -s "$file" && test ! -L "$file" || exit 1
-      done
-      sha256sum "$@" | cmp -s - SHA256SUMS
-      pg_restore --list < database.dump > /dev/null
-      for archive in public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz; do
-        tar -tzf "$archive" > /dev/null
-      done
-  check_mode: false
-  changed_when: false
-
-- name: Check restore destinations before stopping services
-  become: true
-  ansible.builtin.stat:
-    path: "{{ item }}"
-  loop:
-    - "{{ mastodon_restore_app_path }}"
-    - "{{ mastodon_restore_nginx_conf_dir }}"
-    - "{{ mastodon_restore_systemd_dir }}"
-  register: mastodon_restore_directory
-  failed_when: not (mastodon_restore_directory.stat.isdir | default(false))
+- name: Verify the snapshot and destinations before stopping any units
+  ansible.builtin.import_tasks: preflight.yml
 
 - name: Restore verified data
   become: true
   when: not ansible_check_mode
   block:
-    - name: Stop all configured services
-      ansible.builtin.systemd_service:
-        name: "{{ item }}"
-        state: stopped
-      loop: "{{ mastodon_restore_services }}"
+    - name: Stop the selected writers
+      ansible.builtin.import_tasks: stop.yml
+
+    - name: Restore the database
+      ansible.builtin.import_tasks: database.yml
+
+    - name: Restore files after the database transaction commits
+      ansible.builtin.import_tasks: files.yml
+
+    - name: Reload systemd and start services only after successful restoration
+      ansible.builtin.import_tasks: start.yml
       when: mastodon_restore_manage_services | bool
-
-    - name: Restore the database in a single transaction
-      ansible.builtin.shell:
-        chdir: "{{ mastodon_restore_src }}"
-        cmd: |
-          set -eu
-          db_user={{ mastodon_restore_db_user | quote }}
-          if [ "$(id -un)" != "$db_user" ]; then
-            set -- runuser -u "$db_user" --
-          else
-            set --
-          fi
-          "$@" pg_restore --no-password --single-transaction --clean --if-exists --no-owner \
-            -d {{ mastodon_restore_target_db | quote }} < database.dump
-      changed_when: true
-
-    - name: Restore application secrets without exposing a diff
-      ansible.builtin.copy:
-        src: "{{ mastodon_restore_src }}/.env.production"
-        dest: "{{ mastodon_restore_app_path }}/.env.production"
-        owner: "{{ mastodon_restore_app_user }}"
-        group: "{{ mastodon_restore_app_group }}"
-        mode: '0600'
-        remote_src: true
-      no_log: true
-      diff: false
-
-    - name: Ensure media destination exists
-      ansible.builtin.file:
-        path: "{{ mastodon_restore_app_path }}/public/system"
-        state: directory
-        owner: "{{ mastodon_restore_app_user }}"
-        group: "{{ mastodon_restore_app_group }}"
-        mode: '0755'
-
-    - name: Restore media into the configured application
-      ansible.builtin.unarchive:
-        src: "{{ mastodon_restore_src }}/public_system.tar.gz"
-        dest: "{{ mastodon_restore_app_path }}/public/system"
-        owner: "{{ mastodon_restore_app_user }}"
-        group: "{{ mastodon_restore_app_group }}"
-        remote_src: true
-
-    - name: Restore configuration into existing directories
-      ansible.builtin.unarchive:
-        src: "{{ mastodon_restore_src }}/{{ item.archive }}"
-        dest: "{{ item.dest }}"
-        remote_src: true
-      loop:
-        - archive: nginx_sites_available.tar.gz
-          dest: "{{ mastodon_restore_nginx_conf_dir }}"
-        - archive: systemd_units.tar.gz
-          dest: "{{ mastodon_restore_systemd_dir }}"
-
-    - name: Reload and start configured units only after successful restore
-      when: mastodon_restore_manage_services | bool
-      block:
-        - name: Reload systemd
-          ansible.builtin.systemd_service:
-            daemon_reload: true
-
-        - name: Start configured services
-          ansible.builtin.systemd_service:
-            name: "{{ item }}"
-            state: started
-          loop: "{{ mastodon_restore_services }}"
+  rescue:
+    - name: Report the interrupted restore without exposing task arguments
+      ansible.builtin.fail:
+        msg: >-
+          Restore stopped during {{ ansible_failed_task.name }}.
+          Check which units are running and keep writes disabled.
+          Verify the target database and restored files before restarting.
+          See roles/mastodon_restore/README.md.
