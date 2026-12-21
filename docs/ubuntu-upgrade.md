@@ -48,3 +48,48 @@ OS 更新を自動実行する Playbook は追加していません。
 その場合も最終同期には書き込み停止と DB、メディア、鍵、キューの整合性確認が必要です。
 現段階では別ホストでの予行を推奨します。インプレース移行の自動化は、外部 APT、
 ネイティブライブラリ、復旧時間、書き込み再開条件を環境ごとに確認してから判断してください。
+
+## OS 更新後の診断と限定的な修復
+
+[os_repair.yml](../playbooks/os_repair.yml) は更新後の Ubuntu 24.04 または 26.04 の
+1 台を対象にします。引数なしの診断では変更を行いません。実際のファイルと一致するように
+`mastodon_repair_vips_config` と `mastodon_repair_vips_dir` を指定します。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/os_repair.yml --limit staging -b \
+  -e mastodon_repair_vips_config=/etc/ld.so.conf.d/roadmap.conf \
+  -e mastodon_repair_vips_dir=/opt/native/lib
+```
+
+修復時は復旧用のコピーを確保し、アプリの書き込みを停止します。
+次の例は 22.04 から 24.04 に移行し、PostgreSQL 14 を維持した VM 用です。
+必要な項目だけを `mastodon_repair_parts` に残し、移行先のコード名、実際の DB メジャー、
+全サービス名とパスを照合してください。26.04 の確認値は `resolute` です。
+
+```yaml
+mastodon_repair_confirm: noble
+mastodon_repair_parts: [pgdg, vips]
+mastodon_postgresql_major: 14
+mastodon_app_services: [mastodon-web, mastodon-sidekiq01, 'mastodon-streaming@4000']
+mastodon_repair_vips_config: /etc/ld.so.conf.d/roadmap.conf
+mastodon_repair_vips_dir: /opt/native/lib
+```
+
+```bash
+ansible-playbook -i "$inventory" playbooks/os_repair.yml -b --limit staging -e "@$site/repair.yml" --check
+ansible-playbook -i "$inventory" playbooks/os_repair.yml -b --limit staging -e "@$site/repair.yml"
+```
+
+- pgdg は単一の main クラスタと既知の管理ファイルに限定し、旧 suite または無効化された
+  管理エントリを既存ロールで修正します。チェックモードでは APT 設定の更新は省略します。
+  DB 本体・クライアントの更新、メジャー変更、再起動は別作業です。
+- vips は libvips42t64 を確保し、現在参照中で依存不足の専用検索パスだけを
+  `.mstdn-disabled` に退避します。元のライブラリは削除しません。他の共有ライブラリも
+  置かれたディレクトリ、リンク、退避先の競合、管理外の設定は手作業で確認してください。
+- 結果を確認してからアプリを起動し、HTTP、投稿と画像、ワーカーを確認します。
+  復旧できない場合はサービス停止を維持し、既知の正常なコピーから復元します。
+
+[#131](https://github.com/suuuuugao/mstdn-ansible/issues/131) では上記の両 OS 更新済みディスクを
+さらに複製し、保存していた更新直後の設定を戻して試験しました。libvips42t64 は導入済みでした。
+旧 libtiff または libgsf の欠落と PGDG の古い配布先を検出し、修復の再適用は両方とも
+変更 0 件でした。再起動したアプリの検査結果は障害を再現する前と一致しました。
