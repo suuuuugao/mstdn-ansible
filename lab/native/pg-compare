@@ -1,0 +1,21 @@
+#!/bin/bash
+# Read only the disposable mastodon_lab database. Do not print post contents.
+set -euo pipefail
+/usr/local/bin/lab-verify-guest
+major=${1:?PostgreSQL major}
+port=${2:?Local cluster port}
+[[ $EUID == 0 && $major =~ ^(14|15|16|18)$ && $port =~ ^[0-9]{4,5}$ ]]
+cd /tmp
+sql=(runuser -u postgres -- /usr/lib/postgresql/"$major"/bin/psql -qXAt -v ON_ERROR_STOP=1
+     -h /var/run/postgresql -p "$port" -d mastodon_lab)
+[[ $("${sql[@]}" -c "SELECT current_setting('server_version_num')::int / 10000") == "$major" ]]
+"${sql[@]}" <<'SQL' | sha256sum
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT datcollate, datctype FROM pg_database WHERE datname = current_database();
+SELECT extname, pg_get_userbyid(extowner) FROM pg_extension ORDER BY extname;
+SELECT version FROM schema_migrations ORDER BY version;
+SELECT id, username, domain FROM accounts ORDER BY id;
+SELECT id, account_id, md5(text) FROM statuses ORDER BY id;
+SELECT id, account_id, status_id, file_file_name, file_file_size FROM media_attachments ORDER BY id;
+COMMIT;
+SQL
