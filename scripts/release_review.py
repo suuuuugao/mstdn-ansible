@@ -11,6 +11,7 @@ import tempfile
 
 from check_releases import changelog_draft, missing_releases
 from release_catalog import ROOT, catalog, render
+from release_target import read_target, validated_target
 
 OWNER = "suuuuugao"
 REPO = f"{OWNER}/mstdn-ansible"
@@ -59,7 +60,7 @@ def check_ssh():
 
 def propose(missing, cache):
     old = json.loads((ROOT / LEDGER).read_text())["mastodon_releases"]
-    rows = dict(catalog(cache))
+    rows = dict(catalog(cache, additional=missing))
     if set(rows) - set(old) != set(missing) or any(rows.get(k) != v for k, v in old.items()):
         raise ValueError("Review missing series or revised upstream metadata manually")
     for tag in missing:
@@ -76,6 +77,28 @@ def propose(missing, cache):
     return {LEDGER: json.dumps({"mastodon_releases": rows}, indent=2) + "\n",
             "docs/releases.md": render(rows),
             "CHANGELOG.md": log.replace(marker, marker + "\n" + additions)}
+
+
+def prepare(cache):
+    """Refresh generated files locally. Never contact a publishing API."""
+    pins = read_target()
+    target = pins["mastodon_app_version"]
+    missing = missing_releases(cache, additional=[target])
+    if not missing:
+        validated_target(pins, json.loads((ROOT / LEDGER).read_text())["mastodon_releases"])
+        print(f"Catalog is current for {target}")
+        return
+    files = propose(missing, cache)
+    validated_target(pins, json.loads(files[LEDGER])["mastodon_releases"])
+    if git("status", "--porcelain", "--", *files):
+        raise RuntimeError("Commit or set aside changes to the generated files before refreshing")
+    for name in files:
+        path = ROOT / name
+        if not path.is_file() or path.resolve() != path:
+            raise ValueError("Unexpected catalog path")
+    for name, text in files.items():
+        (ROOT / name).write_text(text, encoding="utf-8")
+    print(changelog_draft(missing))
 
 
 def publish(branch, files, base):
@@ -150,8 +173,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--issues", action="store_true")
     parser.add_argument("--draft-pr", action="store_true")
+    parser.add_argument("--prepare", action="store_true", help="Update the local catalog and notes for release.yml")
     args = parser.parse_args()
+    if args.prepare and (args.issues or args.draft_pr):
+        parser.error("--prepare is local only and cannot publish issues or pull requests")
     lock = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "mstdn-release-review.lock"
     with lock.open("a") as handle, tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(handle, fcntl.LOCK_EX)
-        review(Path(tmp), args.issues, args.draft_pr)
+        if args.prepare:
+            prepare(Path(tmp))
+        else:
+            review(Path(tmp), args.issues, args.draft_pr)

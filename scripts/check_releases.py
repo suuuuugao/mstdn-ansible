@@ -6,13 +6,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from release_catalog import BRANCHES, ROOT, fetch
+from release_catalog import BRANCHES, ROOT, fetch, release_series
 
 
-def missing_releases(cache):
+def missing_releases(cache, additional=()):
     known = json.loads((ROOT / "playbooks/vars/releases.json").read_text())["mastodon_releases"]
     versions = {}
-    for branch in ["main", *("stable-" + series for series in BRANCHES)]:
+    branches = release_series([*known, *additional])
+    for branch in ["main", *("stable-" + series for series in branches)]:
         notes = fetch(cache, branch + "/CHANGELOG.md")
         tags = list(re.finditer(r"^## \[(\d+\.\d+\.\d+)\]", notes, re.M))
         if not tags:
