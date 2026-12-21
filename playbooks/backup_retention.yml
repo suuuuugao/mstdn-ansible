@@ -1,0 +1,45 @@
+---
+- name: Review or prune old complete backups on one host
+  hosts: all
+  gather_facts: false
+  vars:
+    mastodon_retention_root: "{{ mastodon_backup_dir | default('/var/backups/mastodon') }}"
+    mastodon_retention_apply: "{{ not ansible_check_mode and mastodon_retention_confirm | default('') == mastodon_retention_root }}"
+  tasks:
+    - name: Require a single host and an explicit retention policy
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - mastodon_retention_root is abs and mastodon_retention_root != '/'
+          - mastodon_retention_keep | string is match('^[1-9][0-9]*$')
+          - mastodon_retention_days | string is match('^[1-9][0-9]*$')
+          - mastodon_retention_confirm | default('') in ['', mastodon_retention_root]
+          - not mastodon_retention_apply or (not ansible_check_mode and mastodon_retention_confirm | default('') == mastodon_retention_root)
+
+    - name: Exclude backup, restore and update while pruning
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
+      when: mastodon_retention_apply
+
+    - name: Review the repository under the lock when deleting
+      block:
+        - name: Inspect the application for an interrupted update
+          ansible.builtin.stat:
+            path: "{{ mastodon_app_path | default('/home/mastodon/live') }}/.git/mastodon-update.json"
+            get_checksum: false
+          register: mastodon_retention_marker
+          become: true
+          failed_when: mastodon_retention_marker.stat.exists
+
+        - name: Check each named generation and report the retention decision
+          ansible.builtin.import_role:
+            name: mastodon_backup
+            tasks_from: retention
+            public: false
+      always:
+        - name: Release after pruning
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release
+          when: mastodon_retention_apply

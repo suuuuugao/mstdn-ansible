@@ -1,0 +1,16 @@
+---
+- name: Enumerate complete generations and optionally remove eligible files
+  ansible.builtin.script:
+    cmd: >-
+      retention.py {{ mastodon_retention_root | quote }}
+      {{ mastodon_retention_keep | quote }} {{ mastodon_retention_days | quote }}
+      {{ '--apply' if mastodon_retention_apply else '' }}
+    executable: /usr/bin/python3
+  become: true
+  check_mode: false
+  register: mastodon_backup_rotation
+  changed_when: mastodon_retention_apply and (mastodon_backup_rotation.stdout | from_json).candidates | length > 0
+
+- name: Show skipped, protected and selected generations
+  ansible.builtin.debug:
+    msg: "{{ mastodon_backup_rotation.stdout | from_json }}"

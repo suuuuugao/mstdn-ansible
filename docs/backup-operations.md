@@ -37,3 +37,24 @@ ansible-playbook -i controllers.yml playbooks/backup_schedule.yml --limit contro
 停止する場合は `mastodon_schedule_state: absent` に変更し、同じ Playbook を再実行します。
 進行中のジョブと保存済みの世代は残します。対象名の変更時は旧タイマーを先に解除します。
 定期実行はサービスを停止しません。更新直前など書き込みの停止が必要な退避は別に計画してください。
+
+## 保存期限と世代数
+
+`backup_retention.yml` は対象を 1 台に限定します。次の例では正常な世代を最低 7 件保持し、
+世代名の UTC 時刻とマニフェストの更新時刻の両方から 30 日を超えたものだけを候補にします。
+
+```bash
+ansible-playbook -i "$inventory" playbooks/backup_retention.yml --limit staging --check \
+  -e mastodon_retention_days=30 -e mastodon_retention_keep=7
+```
+
+`candidates` が削除候補、`retained` が保持対象、`skipped` が検証できなかった世代です。
+削除には別媒体の保管と候補を確認後に `--check` を外し、
+さらに `-e mastodon_retention_confirm=/var/backups/mastodon` のように
+`mastodon_backup_dir` と同じ絶対パスを指定してください。
+実行時に候補を再計算します。定期バックアップだけでは削除を実行しません。
+
+自動命名形式 `YYYYMMDDTHHMMSS` だけを調べます。所有者、権限、5 ファイルと
+SHA256SUMS の一致を確認し、リンク、余分なファイル、破損した世代、独自名の世代は残します。
+更新中断の記録がある場合は処理を中止します。アプリの配置が異なる場合は
+`mastodon_app_path` を合わせてください。検査は保存済みデータを読み取るため、所要時間は容量に依存します。
