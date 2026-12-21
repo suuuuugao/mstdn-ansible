@@ -5,3 +5,8 @@
   tasks:
     - name: Check the requested release against the installed version
       ansible.builtin.import_tasks: tasks/release_plan.yml
+
+    - name: Inspect server versions and media dependencies without changing packages
+      ansible.builtin.include_role:
+        name: mastodon_app_packages
+        tasks_from: inspect_requirements
