@@ -36,7 +36,7 @@ Use an Ubuntu host with Python 3, systemd and an SSH account. Installation, upgr
 
 | Ubuntu | New 4.7.2 | New 5.0.4 | 4.7.2 → 4.7.10 | 4.7.10 → 5.0.4 | Restore | Reboot and repeat |
 |---|---|---|---|---|---|---|
-| [22.04](docs/final-check.md) | Lab | Untested | Lab | Conditional | Lab | Lab |
+| [22.04](docs/ubuntu-validation.md) | Lab | Conditional | Lab | Conditional | Lab | Lab and fresh 5.0.4 |
 | [24.04](docs/ubuntu-validation.md) | Conditional | Conditional | Conditional | Conditional | Conditional | Verified |
 | [26.04](docs/ubuntu-validation.md) | Conditional | Conditional | Conditional | Conditional | Conditional | Verified |
 

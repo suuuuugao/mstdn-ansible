@@ -36,7 +36,7 @@ Python 3 と systemd が動作する Ubuntu を使用します。SSH で接続�
 
 | Ubuntu | 新規 4.7.2 | 新規 5.0.4 | 4.7.2 → 4.7.10 | 4.7.10 → 5.0.4 | 復元 | 再起動と再実行 |
 |---|---|---|---|---|---|---|
-| [22.04](docs/final-check.md) | 専用 VM | 未検証 | 専用 VM | 条件付き | 専用 VM | 専用 VM |
+| [22.04](docs/ubuntu-validation.md) | 専用 VM | 条件付き | 専用 VM | 条件付き | 専用 VM | 専用 VM・新規 5.0.4 |
 | [24.04](docs/ubuntu-validation.md) | 条件付き | 条件付き | 条件付き | 条件付き | 条件付き | 確認済み |
 | [26.04](docs/ubuntu-validation.md) | 条件付き | 条件付き | 条件付き | 条件付き | 条件付き | 確認済み |
 
