@@ -13,3 +13,5 @@ mastodon_healthcheck_strict: false
 # The instance document may remain cached for several minutes after restart.
 mastodon_healthcheck_instance_url: ''
 mastodon_healthcheck_expected_version: ''
+mastodon_healthcheck_db_host: "{{ mastodon_pg_hostname | default('/var/run/postgresql') }}"
+mastodon_healthcheck_db_port: "{{ mastodon_pg_port | default(5432) }}"

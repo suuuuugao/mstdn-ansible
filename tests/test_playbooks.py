@@ -242,6 +242,12 @@ class Playbooks(unittest.TestCase):
 
     def test_health(self):
         url = self.mock_services()
+        self.variables.update(mastodon_pg_hostname='/tmp/pg-example', mastodon_pg_port=5566)
+        for program, label in [('psql', '1'), ('pg_isready', 'ready')]:
+            (self.directory / program).write_text(
+                '#!/bin/sh\ncase "$*" in *"-h /tmp/pg-example -p 5566 "*) echo ' + label + ';; *) exit 2;; esac\n')
+        self.run_play("check")
+        self.variables.update(mastodon_healthcheck_db_mode="ready")
         self.run_play("check")
         self.variables.update(mastodon_healthcheck_expected_version="5.0.4")
         self.run_play("check", False)

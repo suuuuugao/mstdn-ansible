@@ -3,5 +3,6 @@
 # 使い方: ansible-playbook -i inventory.yml playbooks/restore.yml
 - name: Mastodon restore
   hosts: all
+  gather_facts: false
   roles:
     - mastodon_restore

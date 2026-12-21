@@ -1,7 +1,14 @@
 ---
+- name: Require exactly one host for restore and rehearsal
+  ansible.builtin.assert:
+    that: ansible_play_hosts_all | length == 1
+    fail_msg: Select exactly one host with --limit before restoring.
+
 - name: Validate restore inputs before accessing the snapshot
   ansible.builtin.assert:
     that:
+      - mastodon_restore_db_host is string and mastodon_restore_db_host | length > 0 and ',' not in mastodon_restore_db_host
+      - mastodon_restore_db_port | string is match('^[0-9]+$') and 1 <= mastodon_restore_db_port | int <= 65535
       - ansible_check_mode or mastodon_restore_confirm | bool
       - mastodon_restore_backup_timestamp is match('^[A-Za-z0-9][A-Za-z0-9_.-]*$')
       - mastodon_restore_backup_dir is abs and mastodon_restore_backup_dir != "/"
@@ -52,6 +59,27 @@
   register: mastodon_restore_directory
   failed_when: not (mastodon_restore_directory.stat.isdir | default(false))
 
+- name: Verify the destination database as the restore user before stopping any service
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      db_user={{ mastodon_restore_db_user | quote }}
+      if [ "$(id -un)" != "$db_user" ]; then
+        set -- runuser -u "$db_user" --
+      else
+        set --
+      fi
+      "$@" psql -XAtw -h {{ mastodon_restore_db_host | quote }} -p {{ mastodon_restore_db_port | quote }} \
+        -v ON_ERROR_STOP=1 \
+        -d {{ mastodon_restore_target_db | quote }} -c 'SELECT current_database()'
+  become: true
+  environment:
+    PGCONNECT_TIMEOUT: "5"
+  register: mastodon_restore_connected
+  failed_when: mastodon_restore_connected.rc != 0 or mastodon_restore_connected.stdout != mastodon_restore_target_db
+  check_mode: false
+  changed_when: false
+
 - name: Require pg_stat_statements in both the backup and destination before preserving it
   ansible.builtin.shell:
     chdir: "{{ mastodon_restore_src }}"
@@ -64,7 +92,8 @@
       fi
       pg_restore --list < database.dump |
         grep -E '^[0-9]+; [0-9]+ [0-9]+ EXTENSION - pg_stat_statements[[:space:]]*$' >/dev/null
-      "$@" psql -XAtw -v ON_ERROR_STOP=1 -d {{ mastodon_restore_target_db | quote }} \
+      "$@" psql -XAtw -h {{ mastodon_restore_db_host | quote }} -p {{ mastodon_restore_db_port | quote }} \
+        -v ON_ERROR_STOP=1 -d {{ mastodon_restore_target_db | quote }} \
         -c "SELECT extname FROM pg_catalog.pg_extension WHERE extname = 'pg_stat_statements'" |
         grep -Fx pg_stat_statements >/dev/null
   become: true

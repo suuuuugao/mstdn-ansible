@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 db=
+second=
 cleanup() {
+  if [[ -n "$second" ]]; then docker rm -fv "$second" >/dev/null; fi
   if [[ -n "$db" ]]; then docker rm -fv "$db" >/dev/null; fi
   rm -rf -- "$work"
 }
@@ -64,6 +66,11 @@ for artifact in "$work/backups/test/"{*,.env.production}; do
 done
 refuse backup
 refuse restore
+refuse restore --check -e mastodon_restore_target_db=absent_db
+grep -q 'Verify the destination database' "$work/failure.log"
+refuse restore -e mastodon_restore_confirm=true -e mastodon_restore_db_port=1
+grep -q 'Verify the destination database' "$work/failure.log"
+if grep -q 'Stop all configured services' "$work/failure.log"; then exit 1; fi
 play restore --check
 [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 7 ]]
 confirm=mastodon_restore_confirm=true
@@ -135,3 +142,24 @@ play restore -e "$confirm" -e "$preserve" -e "$ext"
 [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 42 ]]
 [[ $(sql -d restored_db -c "SELECT obj_description(oid,'pg_extension') FROM pg_extension WHERE extname='pg_stat_statements'") == keep-me ]]
 echo 'Administrator-managed extension preserved'
+
+# Two isolated clusters share only the loopback of the networkless test container.
+if [[ ${PG_MAJOR:-16} == 16 ]]; then
+  second=$(docker run --rm -d --network "container:$db" -e POSTGRES_HOST_AUTH_METHOD=trust \
+    -e PGPORT=5544 postgres:16-alpine)
+  for i in {1..60}; do
+    if docker exec "$db" pg_isready -h 127.0.0.1 -p 5544 -U postgres >/dev/null; then break; fi
+    sleep 1
+  done
+  secondary() { sql -h 127.0.0.1 -p 5544 "$@"; }
+  secondary -c 'CREATE DATABASE source_db'
+  secondary -c 'CREATE DATABASE restored_db'
+  secondary -d source_db -c 'CREATE TABLE probe(id integer); INSERT INTO probe VALUES (88)'
+  secondary -d restored_db -c 'CREATE TABLE probe(id integer); INSERT INTO probe VALUES (99)'
+  play backup -e mastodon_backup_timestamp=other -e mastodon_pg_hostname=127.0.0.1 -e mastodon_pg_port=5544
+  play restore -e "$confirm" -e mastodon_restore_backup_timestamp=other \
+    -e mastodon_restore_db_host=127.0.0.1 -e mastodon_restore_db_port=5544
+  [[ $(secondary -d restored_db -c 'SELECT * FROM probe') == 88 ]]
+  [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 42 ]]
+  echo 'Non-default database port isolated'
+fi
