@@ -101,6 +101,9 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 [検証対象の版](../playbooks/vars/release.yml)を確認し、リポジトリ外に一時インベントリを生成します。
 [ジョブ](../.gitea/workflows/convergence.yml)はランナーの `~/.local/ansible-venv/bin` を優先し、
 その環境の Python と ansible-playbook を使います。
+並行するゲストのメモリ使用量を抑えるため、一時インベントリでは `mastodon_app_low_memory_yarn: true` と
+`mastodon_app_bundle_jobs: 1` を指定します。通常のインベントリの値は変更しません。
+失敗時は `stage=yarn` などの固定した工程名とゲスト名を確認してください。
 管理ホストには Ansible の community.postgresql と community.general の両方が必要です。
 `images:ubuntu/<版>/cloud` からゲストを起動し、DB の初期化や投稿の試験は別の VM で行います。
 

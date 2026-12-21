@@ -11,6 +11,19 @@ export ANSIBLE_NOCOLOR=1 ANSIBLE_STDOUT_CALLBACK=default
 ansible-playbook mastodon_setup.yml -i "$inventory" --limit "$host" \
   --vault-password-file "$vault" 2>&1 |
   awk -v host="$host" -v attempt="$attempt" '
+    BEGIN { stage="startup" }
+    /^TASK / {
+      stage="setup"
+      if (/mastodon_sys_packages :/) stage="system-packages"
+      if (/mastodon_db_/) stage="database"
+      if (/mastodon_app_repository :/) stage="checkout"
+      if (/mastodon_app_anyenv :/) stage="runtime"
+      if (/mastodon_app_packages :/) stage="dependencies"
+      if (/Install packages without changing yarn.lock/) stage="yarn"
+      if (/mastodon_app_config :/) stage="configuration"
+      if (/mastodon_app_systemd :/) stage="services"
+    }
+    /^(fatal|failed): / && !failure { failure=stage }
     /^PLAY RECAP / { recap++; next }
     recap && NF {
       if ($2 != ":") next
@@ -20,7 +33,7 @@ ansible-playbook mastodon_setup.yml -i "$inventory" --limit "$host" \
     }
     END {
       if (recap != 1 || rows != 1 || bad) {
-        print "Missing or invalid recap for " host " on run " attempt > "/dev/stderr"
+        print "Missing or invalid recap for " host " on run " attempt " stage=" (failure ? failure : stage) > "/dev/stderr"
         exit 1
       }
     }'

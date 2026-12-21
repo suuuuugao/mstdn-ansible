@@ -36,6 +36,24 @@ class Convergence(unittest.TestCase):
                             cwd=ROOT, capture_output=True, text=True, timeout=10)
                         self.assertEqual(result.returncode == 0, expected, result.stderr)
 
+    def test_failed_stage_does_not_expose_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "ansible-playbook"
+            fake.write_text("""#!/bin/bash
+echo 'TASK [mastodon_app_packages : Install packages without changing yarn.lock] ***'
+echo 'fatal: [ci-target]: FAILED! private-marker'
+echo 'TASK [other : private-marker] ***'
+exit 2
+""")
+            fake.chmod(0o700)
+            result = subprocess.run(
+                ["bash", "scripts/run-convergence", "1", "ci-target", "inventory", "vault"],
+                env=dict(os.environ, PATH=tmp + ":" + os.environ["PATH"]),
+                cwd=ROOT, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("stage=yarn", result.stderr)
+            self.assertNotIn("private-marker", result.stdout + result.stderr)
+
     def test_cleanup_always(self):
         steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
         self.assertEqual(steps[-1]['if'], 'always()')
@@ -97,6 +115,8 @@ import pathlib, sys, yaml
 target = yaml.safe_load(pathlib.Path("playbooks/vars/release.yml").read_text())
 actual = next(iter(yaml.safe_load(pathlib.Path(sys.argv[1]).read_text())["all"]["hosts"].values()))
 assert all(actual[k] == v for k, v in target.items())
+assert actual['mastodon_app_low_memory_yarn'] is True
+assert actual['mastodon_app_bundle_jobs'] == 1
 PYTHON
 echo "$3" >> "$TMPDIR/paths"
 echo "private-$5"

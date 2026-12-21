@@ -37,6 +37,8 @@ def run(host):
         ansible_become_flags='', ansible_become_method='su',
         # The temporary inventory has no group_vars adjacent to it.
         **pins,
+        # Three guests share a small CI host. Do not change inventory defaults.
+        mastodon_app_low_memory_yarn=True, mastodon_app_bundle_jobs=1,
         mastodon_db_user_password='{{ mastodon_pg_password }}',
         mastodon_app_local_domain='mstdn-ci.example.com', mastodon_redis_hostname='localhost',
         mastodon_redis_port=6379, mastodon_pg_hostname='/var/run/postgresql',
