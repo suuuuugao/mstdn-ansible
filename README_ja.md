@@ -96,8 +96,6 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 target=v5.0.4
 ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
   -e "mastodon_app_version=$target"
-ansible-playbook -i "$inventory" playbooks/update.yml --limit staging --check \
-  -e "mastodon_app_version=$target"
 ```
 
 `plan.yml` はチェックアウト中のソースから版を読み取ります。途中のリリースに必要な作業と `mastodon_plan_missing_runtime` を確認し、必要な Ruby・Node.js・Bundler・Yarn を先に準備します。既定の anyenv 配下にない場合は `mastodon_app_rbenv_root` と `mastodon_app_yarn_bin` を指定します。
@@ -127,9 +125,13 @@ ansible-playbook -i "$inventory" playbooks/restore.yml --limit staging --check \
 
 [更新計画](#更新計画)で指定した `$target` へ 1 台ずつ更新します。バックアップと復旧手順を確認し、再起動できる時間帯に実行してください。
 
+更新とその再開には上記で取得した同じ世代を指定します。[外部保管時の指定方法](docs/upgrade.md#更新前の準備)も確認してください。
+
 ```bash
+ansible-playbook -i "$inventory" playbooks/update.yml --limit staging --check \
+  -e "mastodon_app_version=$target" -e "mastodon_update_backup_timestamp=$snapshot"
 ansible-playbook -i "$inventory" playbooks/update.yml --limit staging \
-  -e "mastodon_app_version=$target"
+  -e "mastodon_app_version=$target" -e "mastodon_update_backup_timestamp=$snapshot"
 ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 ```
 

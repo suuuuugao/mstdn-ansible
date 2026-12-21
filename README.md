@@ -97,8 +97,6 @@ Choose a target from the [release matrix and upstream notes](docs/releases.md). 
 target=v5.0.4
 ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
   -e "mastodon_app_version=$target"
-ansible-playbook -i "$inventory" playbooks/update.yml --limit staging --check \
-  -e "mastodon_app_version=$target"
 ```
 
 `plan.yml` reads the version from the checked-out source. Review the intervening release steps and `mastodon_plan_missing_runtime`. Prepare the required Ruby, Node.js, Bundler and Yarn versions before upgrading. Set `mastodon_app_rbenv_root` and `mastodon_app_yarn_bin` if they are outside the default anyenv tree.
@@ -128,9 +126,13 @@ The snapshot lives on the target under `/var/backups/mastodon/<timestamp>/`. By 
 
 Use the `$target` from [upgrade planning](#plan-an-upgrade). Upgrade one host at a time during a restart window, after verifying your backup and recovery procedure.
 
+Use the same verified snapshot for the upgrade and any retry. See the [external backup option](docs/upgrade.md#更新前の準備).
+
 ```bash
+ansible-playbook -i "$inventory" playbooks/update.yml --limit staging --check \
+  -e "mastodon_app_version=$target" -e "mastodon_update_backup_timestamp=$snapshot"
 ansible-playbook -i "$inventory" playbooks/update.yml --limit staging \
-  -e "mastodon_app_version=$target"
+  -e "mastodon_app_version=$target" -e "mastodon_update_backup_timestamp=$snapshot"
 ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 ```
 

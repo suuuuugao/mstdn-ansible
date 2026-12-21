@@ -57,6 +57,9 @@
       - mastodon_update_plan.steps is sequence and mastodon_update_plan.steps is not string
     fail_msg: "Inspect {{ mastodon_update_state }} and finish the interrupted upgrade first."
 
+- name: Confirm a recoverable generation before the first change or retry
+  ansible.builtin.import_tasks: update_backup.yml
+
 - name: Apply the reviewed update outside check mode
   ansible.builtin.include_tasks: update_apply.yml
   when: not ansible_check_mode

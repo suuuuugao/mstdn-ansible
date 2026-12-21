@@ -70,3 +70,19 @@ class RestoreTarget(unittest.TestCase):
                                       success=target == 'destination' and code == 0)
                 self.assertIn('current_database()', trace)
                 self.assertIn('-h /tmp/pg-test -p 5544', trace)
+
+    def test_update_backup(self):
+        play = self.path / 'preflight.yml'
+        play.write_text(yaml.safe_dump([dict(
+            hosts='one', gather_facts=False, vars=dict(
+                mastodon_update_plan={}, mastodon_backup_dir=str(self.path / 'backup'),
+                mastodon_update_backup_timestamp='sample'),
+            tasks=[{'ansible.builtin.import_tasks': str(ROOT / 'playbooks/tasks/update_backup.yml')}])]))
+        for expected in [0, 2]:
+            result = subprocess.run(
+                ['ansible-playbook', '-i', str(self.inventory), str(play), '--check'],
+                cwd=ROOT, env=dict(os.environ, PATH=f"{self.path}:{os.environ['PATH']}"),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+            self.assertEqual(result.returncode, expected, result.stdout)
+            self.assertIn('changed=0', result.stdout)
+            (self.path / 'backup/sample/database.dump').write_text('corrupt')
