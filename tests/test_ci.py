@@ -21,6 +21,12 @@ class Validation(unittest.TestCase):
             self.assertEqual(JOBS[stage]["with"]["stage"], stage)
             self.assertNotIn("needs", JOBS[stage])
 
+    def test_upstream_check_survives_a_failed_release_fixture(self):
+        job = yaml.safe_load((ROOT / ".github/workflows/stage.yml").read_text())["jobs"]["check"]
+        step = next(s for s in job["steps"] if "scripts/check_releases.py" in s.get("run", ""))
+        for expected in ("!cancelled()", "schedule", "workflow_dispatch", "inputs.stage == 'release'"):
+            self.assertIn(expected, step["if"])
+
     def test_summary_and_failure_propagation(self):
         script = JOBS["verify"]["steps"][0]["run"]
         with tempfile.TemporaryDirectory() as tmp:
