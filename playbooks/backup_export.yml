@@ -1,0 +1,47 @@
+---
+- name: Export a verified snapshot to an independent SFTP archive
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Require one host, a pinned recipient and a dedicated absolute remote path
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - mastodon_export_generation | string is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+          - mastodon_export_recipient is match('^[a-fA-F0-9]{40}$')
+          - mastodon_export_public_key is abs
+          - mastodon_export_key is abs
+          - mastodon_export_known_hosts is abs
+          - mastodon_export_destination is match('^[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$')
+          - mastodon_export_directory is match('^(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)+$')
+          - mastodon_export_port | default(22) | string is match('^[0-9]+$')
+          - 1 <= mastodon_export_port | default(22) | int <= 65535
+          - mastodon_backup_dir | default('/var/backups/mastodon') is abs and mastodon_backup_dir | default('/var/backups/mastodon') != '/'
+
+    - name: Exclude rotation during export
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
+
+    - name: Export without modifying the local generation
+      block:
+        - name: Verify the selected local snapshot
+          ansible.builtin.import_role:
+            name: mastodon_backup
+            tasks_from: verify
+            public: false
+          vars:
+            mastodon_snapshot_root: "{{ mastodon_backup_dir | default('/var/backups/mastodon') }}"
+            mastodon_snapshot_path: "{{ mastodon_snapshot_root }}/{{ mastodon_export_generation }}"
+
+        - name: Transfer the encrypted snapshot
+          ansible.builtin.import_role:
+            name: mastodon_backup
+            tasks_from: export
+            public: false
+          when: not ansible_check_mode
+      always:
+        - name: Finish the export
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release

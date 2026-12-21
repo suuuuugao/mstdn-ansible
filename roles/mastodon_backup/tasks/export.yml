@@ -1,0 +1,12 @@
+---
+- name: Encrypt, verify the returned bytes and publish without overwriting
+  ansible.builtin.script:
+    cmd: >-
+      export_snapshot.py {{ mastodon_backup_dir | quote }} {{ mastodon_export_generation | quote }}
+      {{ mastodon_export_public_key | quote }} {{ mastodon_export_recipient | quote }}
+      {{ mastodon_export_destination | quote }} {{ mastodon_export_port | default(22) | quote }}
+      {{ mastodon_export_directory | quote }} {{ mastodon_export_key | quote }}
+      {{ mastodon_export_known_hosts | quote }}
+    executable: /usr/bin/python3
+  become: true
+  changed_when: true

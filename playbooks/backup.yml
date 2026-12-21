@@ -4,6 +4,13 @@
 - name: Mastodon backup
   hosts: all
   tasks:
+    - name: Reject inventory patterns or groups in scheduled backups
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - inventory_hostname == mastodon_scheduled_hostname
+      when: mastodon_scheduled_hostname is defined
+
     - name: Exclude competing maintenance operations
       ansible.builtin.import_role:
         name: mastodon_operation

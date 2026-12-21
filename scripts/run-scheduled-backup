@@ -1,0 +1,22 @@
+#!/bin/bash
+# Only a single, successful, non-empty recap counts as a scheduled snapshot.
+set -euo pipefail
+umask 077
+play=${1:?ansible-playbook path}
+inventory=${2:?inventory}
+target=${3:?inventory hostname}
+[[ $target =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || exit 2
+export ANSIBLE_NOCOLOR=1 ANSIBLE_STDOUT_CALLBACK=default
+"$play" -i "$inventory" playbooks/backup.yml --limit "$target" -e "mastodon_scheduled_hostname=$target" 2>&1 |
+  awk -v target="$target" '
+    /^PLAY RECAP / { recap++; next }
+    recap && $2 == ":" {
+      rows++
+      if ($1 != target || $3 !~ /^ok=[1-9][0-9]*$/ || $4 !~ /^changed=[1-9][0-9]*$/ ||
+          $5 != "unreachable=0" || $6 != "failed=0") bad=1
+    }
+    END { if (recap != 1 || rows != 1 || bad) {
+      print "Missing or invalid backup recap for " target > "/dev/stderr"
+      exit 1
+    }}'
+echo "Backup completed for $target"

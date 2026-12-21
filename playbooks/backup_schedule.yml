@@ -1,0 +1,83 @@
+---
+- name: Manage a single-target backup timer on the Ansible controller
+  hosts: mastodon_controllers
+  gather_facts: false
+  become: true
+  vars:
+    mastodon_schedule_unit: "mstdn-backup-{{ mastodon_schedule_target }}"
+  tasks:
+    - name: Require an explicit controller, target and timer state
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - mastodon_schedule_target is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$')
+          - mastodon_schedule_target not in ['all', 'ungrouped']
+          - mastodon_schedule_state in ['present', 'absent']
+
+    - name: Install a daily timer for the selected host
+      when: mastodon_schedule_state == 'present'
+      block:
+        - name: Validate the account, local time and literal paths
+          ansible.builtin.assert:
+            that:
+              - mastodon_schedule_user is match('^[a-z_][a-z0-9_-]*$') and mastodon_schedule_user != 'root'
+              - mastodon_schedule_time is match('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+              - item is match('^/[a-zA-Z0-9_./-]+$')
+          loop:
+            - "{{ mastodon_schedule_checkout }}"
+            - "{{ mastodon_schedule_executable }}"
+            - "{{ mastodon_schedule_inventory }}"
+
+        - name: Require a non-root account and readable playbook and inventory
+          ansible.builtin.command:
+            argv: [runuser, -u, "{{ mastodon_schedule_user }}", --, test, "{{ item.mode }}", "{{ item.path }}"]
+          loop:
+            - {mode: -r, path: "{{ mastodon_schedule_checkout }}/playbooks/backup.yml"}
+            - {mode: -r, path: "{{ mastodon_schedule_inventory }}"}
+            - {mode: -x, path: "{{ mastodon_schedule_executable }}"}
+            - {mode: -x, path: "{{ mastodon_schedule_checkout }}/scripts/run-scheduled-backup"}
+          changed_when: false
+          check_mode: false
+
+        - name: Install the controller service and timer
+          ansible.builtin.template:
+            src: "backup.{{ item }}.j2"
+            dest: "/etc/systemd/system/{{ mastodon_schedule_unit }}.{{ item }}"
+            mode: '0644'
+          loop: [service, timer]
+          register: mastodon_schedule_files
+
+        - name: Enable the timer and load configuration changes
+          ansible.builtin.systemd_service:
+            name: "{{ mastodon_schedule_unit }}.timer"
+            daemon_reload: "{{ mastodon_schedule_files.changed }}"
+            enabled: true
+            state: "{{ 'restarted' if mastodon_schedule_files.changed else 'started' }}"
+          when: not ansible_check_mode or not mastodon_schedule_files.changed
+
+    - name: Remove the schedule without deleting any backup
+      when: mastodon_schedule_state == 'absent'
+      block:
+        - name: Locate the installed timer
+          ansible.builtin.stat:
+            path: "/etc/systemd/system/{{ mastodon_schedule_unit }}.timer"
+          register: mastodon_schedule_timer
+
+        - name: Disable future runs without interrupting an active backup
+          ansible.builtin.systemd_service:
+            name: "{{ mastodon_schedule_unit }}.timer"
+            state: stopped
+            enabled: false
+          when: mastodon_schedule_timer.stat.exists
+
+        - name: Remove only the selected units
+          ansible.builtin.file:
+            path: "/etc/systemd/system/{{ mastodon_schedule_unit }}.{{ item }}"
+            state: absent
+          loop: [timer, service]
+          notify: Reload controller units
+
+  handlers:
+    - name: Reload controller units
+      ansible.builtin.systemd_service:
+        daemon_reload: true
