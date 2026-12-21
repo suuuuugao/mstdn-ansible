@@ -1,0 +1,67 @@
+---
+- name: Sample resource pressure and Sidekiq latency
+  hosts: all
+  gather_facts: false
+  vars:
+    mastodon_monitor_input:
+      client: "{{ mastodon_monitor_redis_bin | default('/usr/bin/redis-cli') }}"
+      host: "{{ mastodon_redis_hostname | default('127.0.0.1') }}"
+      port: "{{ mastodon_redis_port | default(6379) }}"
+      directory: "{{ mastodon_monitor_directory | default(mastodon_app_path | default('/home/mastodon/live')) }}"
+      limits:
+        cpu_pct: "{{ mastodon_monitor_cpu_pct | default(90) }}"
+        memory_pct: "{{ mastodon_monitor_memory_pct | default(90) }}"
+        disk_pct: "{{ mastodon_monitor_disk_pct | default(90) }}"
+        sidekiq_seconds: "{{ mastodon_monitor_sidekiq_seconds | default(300) }}"
+  tasks:
+    - name: Inspect resources without changing the target
+      ansible.builtin.script:
+        cmd: "files/monitor_resources.py {{ mastodon_monitor_input | to_json | quote }}"
+        executable: /usr/bin/python3
+      environment:
+        REDISCLI_AUTH: "{{ mastodon_redis_password | default('') }}"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      no_log: true
+      register: mastodon_monitor_sample
+
+    - name: Report unavailable hosts and failed probes separately
+      ansible.builtin.set_fact:
+        mastodon_monitor_conditions: []
+        mastodon_monitor_report: >-
+          {{ (mastodon_monitor_sample.stdout | from_json) if
+             mastodon_monitor_sample.rc | default(1) == 0
+             else {'collection': {'status': 'unknown'}} }}
+
+    - name: Display only measured values and thresholds
+      ansible.builtin.debug:
+        var: mastodon_monitor_report
+
+    - name: List active conditions without numeric readings
+      ansible.builtin.set_fact:
+        mastodon_monitor_conditions: >-
+          {{ mastodon_monitor_conditions | default([]) + [item.key ~ '.' ~ item.value.status] }}
+      loop: "{{ mastodon_monitor_report | dict2items }}"
+      when: item.value.status != 'ok'
+
+    - name: Notify on changes to the set of active conditions
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", "{{ playbook_dir }}/files/notify_status.py"]
+        stdin: >-
+          {{ {'endpoint': mastodon_monitor_webhook, 'label': mastodon_monitor_label,
+              'state': mastodon_monitor_state_dir, 'conditions': mastodon_monitor_conditions | default([])} | to_json }}
+      no_log: true
+      register: mastodon_monitor_delivery
+      changed_when: mastodon_monitor_delivery.stdout == 'sent'
+      delegate_to: localhost
+      become: false
+      when:
+        - not ansible_check_mode
+        - mastodon_monitor_webhook | default('') | length > 0
+
+    - name: Fail for any exceeded threshold or missing measurement
+      ansible.builtin.assert:
+        that: mastodon_monitor_conditions | default([]) | length == 0
+        fail_msg: Inspect the reported alert or unknown values before retrying.

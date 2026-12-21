@@ -87,6 +87,10 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 通常の構築でもパッケージ変更前に同じ検査を行います。サービス設定などのタグ単独実行では構築用の版指定は不要です。
 この検査はパッケージの提供状況や実際のビルド結果を保証しません。ソース取得後にロールが lockfile を検査します。
 
+## 継続的な監視
+
+[リソースと Sidekiq の検査、障害と復旧の通知](monitoring.md)を参照してください。
+
 ## 公開前の通信検査
 
 - [任意の nginx TLS 終端と証明書更新](tls.md)

@@ -1,0 +1,111 @@
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from threading import Thread
+import unittest
+from unittest.mock import patch
+
+from playbooks.files import monitor_resources as probe
+from playbooks.files import notify_status as notifier
+
+
+class Probe(unittest.TestCase):
+    def test_boundary_and_missing(self):
+        for value, expected in ((49.99, "ok"), (50, "alert"), (51, "alert"),
+                                (-1, "unknown"), (101, "unknown"), (float("nan"), "unknown")):
+            self.assertEqual(probe.assess(lambda: value, 50)["status"], expected)
+        for limit in (0, -1, "42", True, 101):
+            with self.assertRaises(ValueError):
+                probe.assess(lambda: 0, limit)
+        with patch.object(probe, "sample_cpu", side_effect=OSError("private-content")):
+            result = probe.assess(probe.cpu_percent, 90)
+            self.assertEqual(result["status"], "unknown")
+            self.assertNotIn("private-content", json.dumps(result))
+
+    def test_queue_timestamps_and_payloads(self):
+        samples = [
+            (["default\npush", '{"enqueued_at":1699999998}', '{"enqueued_at":1699999400000}'], "alert", 600),
+            ([""], "ok", 0), (["default", ""], "ok", 0),
+            (["queue", '{"args":["secret"]}'], "unknown", None),
+            (["queue", '{"enqueued_at":1700000100}'], "unknown", None),
+            (["queue", "invalid"], "unknown", None),
+        ]
+        for values, status, wait in samples:
+            with patch.object(probe, "redis", side_effect=values), patch.object(probe.time, "time", return_value=1700000000):
+                result = probe.assess(lambda: probe.queue_seconds({}), 300, False)
+                self.assertEqual((result["status"], result["value"]), (status, wait))
+                self.assertNotIn("secret", json.dumps(result))
+
+    def test_cpu_and_disk_failure(self):
+        with patch.object(probe.time, "sleep"), patch.object(probe, "sample_cpu", side_effect=[
+                [0] * 8, [10, 0, 5, 3, 2, 0, 0, 0]]):
+            self.assertEqual(probe.cpu_percent(), 75)
+        self.assertEqual(probe.assess(lambda: probe.disk_percent("/no-mount-existent-for-this-test"),
+                                     30)["status"], "unknown")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.server.events.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.send_response(self.server.code)
+        if self.server.code == 302:
+            self.send_header("Location", "/elsewhere")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class Notifications(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.events = []
+        self.server.code = 204
+        thread = Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.config = dict(label="lab", endpoint=f"http://127.0.0.1:{self.server.server_port}/private-token",
+                           state=tmp.name, conditions=[])
+
+    def send(self, *conditions):
+        return notifier.deliver(dict(self.config, conditions=conditions))
+
+    def test_first_repeated_changed_and_recovery(self):
+        self.assertEqual(self.send(), "unchanged")
+        self.assertEqual(self.send("cpu_pct.alert"), "sent")
+        self.assertEqual(self.send("cpu_pct.alert"), "unchanged")
+        self.assertEqual(self.send("collection.unknown"), "sent")
+        self.assertEqual(self.send(), "sent")
+        self.assertEqual(self.send(), "unchanged")
+        self.assertEqual([e["event"] for e in self.server.events], ["alert", "alert", "recovery"])
+        for event in self.server.events:
+            self.assertEqual(set(event), {"label", "event", "conditions"})
+        self.assertNotIn("private-token", json.dumps(self.server.events))
+
+    def test_failure_does_not_record_delivery_or_disclose_endpoint(self):
+        for status in (503, 302):
+            self.server.code = status
+            settings = dict(self.config, conditions=["sidekiq_seconds.unknown"])
+            command = subprocess.run([sys.executable, notifier.__file__], input=json.dumps(settings),
+                                     text=True, capture_output=True, timeout=15)
+            self.assertNotEqual(command.returncode, 0)
+            self.assertNotIn("private-token", command.stderr + command.stdout)
+            self.assertFalse(list(Path(self.config["state"]).glob("*.json")))
+        self.server.code = 204
+        self.assertEqual(self.send("sidekiq_seconds.unknown"), "sent")
+        self.assertEqual(len(self.server.events), 3)
+
+    def test_refuse_unsafe_endpoint_or_payload(self):
+        with self.assertRaises(ValueError):
+            self.send("not-a-condition")
+        for url in ("http://example.test/notify", "ftp://127.0.0.1/notify", "https://user@localhost/path"):
+            self.config["endpoint"] = url
+            with self.assertRaises(ValueError):
+                self.send("cpu_pct.alert")
+        self.assertFalse(self.server.events)
