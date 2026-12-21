@@ -60,12 +60,16 @@ refuse() {
   if play "$@" >"$work/failure.log" 2>&1; then echo "Unexpected success $*"; exit 1; fi
   grep -Eq 'failed=1' "$work/failure.log" || { cat "$work/failure.log"; exit 1; }
 }
+refuse backup --check -e mastodon_backup_min_free_mib=999999999
+test ! -e "$work/backups"
 play backup
 for artifact in "$work/backups/test/"{*,.env.production}; do
   [[ "$(stat -c %a "$artifact")" == 600 ]]
 done
 refuse backup
 refuse restore
+refuse restore --check -e mastodon_restore_min_free_mib=999999999
+grep -q "MiB required" "$work/failure.log"
 refuse restore --check -e mastodon_restore_target_db=absent_db
 grep -q 'Verify the destination database' "$work/failure.log"
 refuse restore -e mastodon_restore_confirm=true -e mastodon_restore_db_port=1

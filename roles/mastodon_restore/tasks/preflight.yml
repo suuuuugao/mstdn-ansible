@@ -44,6 +44,20 @@
   register: mastodon_restore_directory
   failed_when: not (mastodon_restore_directory.stat.isdir | default(false))
 
+- name: Check available space for restore
+  ansible.builtin.import_role:
+    name: mastodon_operation
+    tasks_from: space
+    public: false
+  vars:
+    mastodon_space_min_mib: "{{ mastodon_restore_min_free_mib | default(1) }}"
+    mastodon_space_paths:
+      - "{{ mastodon_restore_app_path }}"
+      - "{{ mastodon_restore_app_path ~ '/public/system' }}"
+      - "{{ mastodon_restore_nginx_conf_dir }}"
+      - "{{ mastodon_restore_systemd_dir }}"
+  become: true
+
 - name: Verify the destination database as the restore user before stopping any service
   ansible.builtin.shell:
     cmd: |
