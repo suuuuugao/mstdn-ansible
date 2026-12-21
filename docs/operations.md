@@ -158,3 +158,8 @@ Mastodon 4.7.2、Ruby 4.0.6、Node.js 24.22.2 を使用します。
 
 更新、バックアップ、復元を同時に起動すると後発の操作が停止します。
 通信断の後は [ロックの確認手順](../roles/mastodon_operation/README.md#排他制御) を参照してください。
+
+## 公開前の通信検査
+
+- [任意の nginx TLS 終端と証明書更新](tls.md)
+- [ローカル SMTP と 2 インスタンス間のフォロー・配送・再試行](federation-lab.md)
