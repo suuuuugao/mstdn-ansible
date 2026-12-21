@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           case "$SELECTED" in all|22.04|24.04|26.04) ;; *) exit 2 ;; esac
           if [[ $SELECTED == all || $SELECTED == "$VERSION" ]]; then
-            scripts/launch-convergence "$VERSION" "$INSTANCE"
+            bash scripts/launch-convergence "$VERSION" "$INSTANCE"
           else
             echo "Unselected guest $VERSION, no convergence test executed"
           fi

@@ -41,6 +41,23 @@ class Convergence(unittest.TestCase):
         self.assertEqual(steps[-1]['if'], 'always()')
         self.assertIn('scripts/converge_job.py', WORKFLOW.read_text())
 
+    def test_no_inventory_for_empty_secret(self):
+        import runpy
+        import sys
+
+        secrets = runpy.run_path(str(ROOT / 'scripts/converge_job.py'))['CREDENTIALS']
+        with tempfile.TemporaryDirectory() as tmp:
+            values = {key: 'private-value' for key in [*secrets.values(), 'ANSIBLE_VAULT_PASSWORD']}
+            for key in values:
+                settings = dict(values, TMPDIR=tmp)
+                settings[key] = ' '
+                result = subprocess.run(
+                    [sys.executable, 'scripts/converge_job.py', 'mstdn-ci-2404-123-1'], cwd=ROOT,
+                    env=dict(os.environ, **settings), capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr.strip(), 'Missing or empty convergence secret')
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_parallel_cleanup(self):
         import runpy
         import sys

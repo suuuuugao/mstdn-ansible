@@ -23,6 +23,9 @@ CREDENTIALS = {
 def run(host):
     if not re.fullmatch(r'mstdn-ci-[0-9]+-[0-9]+-[0-9]+', host):
         raise SystemExit('Invalid test instance name')
+    required = [*CREDENTIALS.values(), 'ANSIBLE_VAULT_PASSWORD']
+    if any(not os.getenv(key, '').strip() for key in required):
+        raise SystemExit('Missing or empty convergence secret')
     settings = dict(
         ansible_connection='community.general.incus', ansible_incus_remote='local',
         ansible_incus_project='mstdn-ci', ansible_user='root', ansible_pipelining=False,
@@ -45,7 +48,7 @@ def run(host):
         vault = Path(tmp) / 'vault'
         vault.write_text(os.environ.pop('ANSIBLE_VAULT_PASSWORD'))
         for attempt in ('1', '2'):
-            result = subprocess.run(['scripts/run-convergence', attempt, host, inventory, vault])
+            result = subprocess.run(['bash', 'scripts/run-convergence', attempt, host, inventory, vault])
             if result.returncode:
                 raise SystemExit(f'Convergence failed on run {attempt} for {host}')
 
