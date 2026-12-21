@@ -17,7 +17,8 @@ class Probe(unittest.TestCase):
         for value, expected in ((49.99, "ok"), (50, "alert"), (51, "alert"),
                                 (-1, "unknown"), (101, "unknown"), (float("nan"), "unknown")):
             self.assertEqual(probe.assess(lambda: value, 50)["status"], expected)
-        for limit in (0, -1, "42", True, 101):
+        self.assertEqual(probe.assess(lambda: 41, "42")["status"], "ok")
+        for limit in (0, -1, "abc", True, 101):
             with self.assertRaises(ValueError):
                 probe.assess(lambda: 0, limit)
         with patch.object(probe, "sample_cpu", side_effect=OSError("private-content")):
@@ -31,6 +32,8 @@ class Probe(unittest.TestCase):
             ([""], "ok", 0), (["default", ""], "ok", 0),
             (["queue", '{"args":["secret"]}'], "unknown", None),
             (["queue", '{"enqueued_at":1700000100}'], "unknown", None),
+            (["queue", '{"enqueued_at":1700000000.05}'], "ok", 0),
+            (["queue", '{"enqueued_at":1700000000050}'], "ok", 0),
             (["queue", "invalid"], "unknown", None),
         ]
         for values, status, wait in samples:
@@ -43,6 +46,11 @@ class Probe(unittest.TestCase):
         with patch.object(probe.time, "sleep"), patch.object(probe, "sample_cpu", side_effect=[
                 [0] * 8, [10, 0, 5, 3, 2, 0, 0, 0]]):
             self.assertEqual(probe.cpu_percent(), 75)
+        with patch.object(probe.time, "sleep"), patch.object(probe, "sample_cpu", side_effect=[
+                [0, 0, 0, 0, 1, 0, 0, 0], [10, 0, 5, 5, 0, 0, 0, 0]]):
+            self.assertEqual(probe.cpu_percent(), 75)
+        with patch.object(probe.time, "sleep"), patch.object(probe, "sample_cpu", return_value=[0] * 8):
+            self.assertEqual(probe.assess(probe.cpu_percent, 90)["status"], "unknown")
         self.assertEqual(probe.assess(lambda: probe.disk_percent("/no-mount-existent-for-this-test"),
                                      30)["status"], "unknown")
 
@@ -109,3 +117,28 @@ class Notifications(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.send("cpu_pct.alert")
         self.assertFalse(self.server.events)
+
+
+class MonitorPlay(unittest.TestCase):
+    def test_preflight_and_string_threshold(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = Path(tmp) / "redis"
+            client.write_text("#!/bin/sh\nexit 0\n")
+            client.chmod(0o700)
+            args = ["ansible-playbook", "-c", "local", "playbooks/monitor.yml", "--check",
+                    "-e", f"mastodon_monitor_directory={tmp}", "-e", f"mastodon_monitor_redis_bin={client}"]
+            for hosts, variables, expected in (
+                ("one,", ["-e", "mastodon_monitor_cpu_pct=90"], "sidekiq_seconds"),
+                ("one,", ["-e", "mastodon_monitor_cpu_pct=bad"], "Supply positive numeric"),
+                ("one,two,", ["-e", "mastodon_monitor_webhook=http://127.0.0.1:1",
+                               "-e", "mastodon_monitor_label=duplicate"], "Select a unique notification"),
+            ):
+                result = subprocess.run([*args, "-i", hosts, *variables], capture_output=True,
+                                        text=True, timeout=35, cwd=Path(__file__).resolve().parents[1])
+                self.assertIn(expected, result.stdout)
+                if expected == "sidekiq_seconds":
+                    self.assertIn('"status": "ok"', result.stdout)
+                    self.assertNotIn('collection.unknown', result.stdout)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn("TASK [Inspect resources", result.stdout)

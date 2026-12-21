@@ -14,21 +14,21 @@ ansible-playbook -i "$inventory" playbooks/monitor.yml --limit staging --check
 | 対象ファイルシステムの使用率 | mastodon_monitor_disk_pct | 90 % |
 | Sidekiq の待ち時間 | mastodon_monitor_sidekiq_seconds | 300 秒 |
 
-- 閾値は YAML の数値で指定します。値が閾値以上なら `alert`、測定できなければ `unknown`、
+- 閾値は YAML の数値または CLI の十進数で指定します。不正な閾値では通知前に停止します。値が閾値以上なら `alert`、測定できなければ `unknown`、
   それ以外は `ok` です。異常と測定不能のどちらでも Playbook は失敗終了します。
 - CPU は /proc/stat の 1 秒差分から idle と iowait を除きます。メモリは MemAvailable を使い、
   ディスクは `mastodon_monitor_directory` の空き容量から計算します。既定はアプリのディレクトリです。
 - `mastodon_redis_hostname`、`mastodon_redis_port`、必要なら Vault 内の `mastodon_redis_password`
   と `mastodon_monitor_redis_bin` を指定してください。既定の Redis DB にある Sidekiq の
   queues と各キューの最古のジョブの enqueued_at を読みます。秒とミリ秒に対応します。
-  空のキューは 0 秒です。予約・再試行の件数、処理中の時間、別 DB や独自のキー接頭辞は対象外です。
+  照会後の時刻を使い、1 秒以内の未来は 0 秒、それ以上の時刻差は測定不能として扱います。空のキューは 0 秒です。予約・再試行の件数、処理中の時間、別 DB や独自のキー接頭辞は対象外です。
   Redis 自体の接続先や DB を誤ると空キューと区別できないため、対象を事前に確認してください。
 
 ## 通知を有効にする場合
 
 通知先は既定で無効です。Webhook が必要な場合のみ次の項目を制御ホスト側の設定に追加します。
 Vault の `vault_monitor_webhook` には受信側の HTTPS URL を格納し、ホストごとに異なる公開可能な
-識別子を割り当ててください。テスト時に限りループバックへの HTTP も利用できます。
+識別子を割り当ててください。同じ実行内で重複する識別子は拒否します。テスト時に限りループバックへの HTTP も利用できます。
 
 ```yaml
 mastodon_monitor_label: staging01

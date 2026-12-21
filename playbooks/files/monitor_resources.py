@@ -21,6 +21,8 @@ def cpu_percent():
     before = sample_cpu()
     time.sleep(1)
     delta = [b - a for a, b in zip(before, sample_cpu())]
+    # On multi-core Linux the iowait counter can decrease between samples.
+    delta[4] = max(0, delta[4])
     if min(delta) < 0 or not sum(delta):
         raise ValueError
     return 100 * (1 - (delta[3] + delta[4]) / sum(delta))
@@ -50,7 +52,6 @@ def queue_seconds(config):
     queues = redis(config, "SMEMBERS", "queues").splitlines()
     if len(queues) > 100:
         raise ValueError
-    now = time.time()
     oldest = 0
     for queue in queues:
         if not re.fullmatch(r"[A-Za-z0-9_.:-]+", queue):
@@ -63,13 +64,17 @@ def queue_seconds(config):
             raise ValueError
         if timestamp >= 10**12:
             timestamp /= 1000
-        if timestamp > now:
+        # A job may have been queued while fetching the list.
+        now = time.time()
+        if timestamp > now + 1:
             raise ValueError
         oldest = max(oldest, now - timestamp)
     return oldest
 
 
 def assess(probe, limit, percent=True):
+    if isinstance(limit, str) and re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", limit):
+        limit = float(limit)
     if type(limit) not in (int, float) or not math.isfinite(limit) or limit <= 0 or (percent and limit > 100):
         raise ValueError("Invalid alert threshold")
     try:
