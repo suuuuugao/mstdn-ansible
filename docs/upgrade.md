@@ -171,6 +171,7 @@ ansible-playbook -i ~/staging.yml playbooks/staging.yml --limit isolated-example
 `python3 scripts/check_releases.py` は main と収録中の各 stable ブランチを読み、
 未収録版があれば実行サマリーに変更履歴の下書きを出して失敗終了します。
 自動コミット、サーバーへの接続、デプロイは行いません。
+[専用ホストからの Issue 化と下書き PR 作成](release-review.md)は明示的に有効にできます。
 
 ## 更新前のバージョン照合
 
