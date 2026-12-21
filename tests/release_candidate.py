@@ -27,6 +27,21 @@ class Candidate(test_playbooks.PlaybookCase):
                 print(f"## {description}\n\n[Official notes](https://github.com/mastodon/mastodon/releases/tag/{cls.tag})",
                       file=report)
 
+    def test_retain_published_versions(self):
+        base = os.getenv("CATALOG_BASE_SHA")
+        if not base:
+            if os.getenv("GITHUB_EVENT_NAME") == "pull_request":
+                self.fail("Missing base commit for release comparison")
+            parent = subprocess.run(["git", "rev-parse", "--verify", "HEAD^1"], cwd=ROOT,
+                                    text=True, capture_output=True)
+            if parent.returncode:
+                self.skipTest("No commit history available for the catalog comparison")
+            base = parent.stdout.strip()
+        self.assertRegex(base, r"^[0-9a-f]{40}$")
+        source = subprocess.check_output(["git", "show", f"{base}:playbooks/vars/releases.json"], cwd=ROOT)
+        published = json.loads(source)["mastodon_releases"]
+        self.assertEqual(published.keys() - self.rows.keys(), set())
+
     def test_preflight_for_ubuntu_inputs(self):
         for version in ("22.04", "24.04", "26.04"):
             with self.subTest(ubuntu=version):

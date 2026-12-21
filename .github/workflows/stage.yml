@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # Include the base parent of the PR merge so removed versions are detectable.
+          fetch-depth: 2
       - name: Install pinned Ansible tools
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -30,6 +32,7 @@ jobs:
       - name: Run the same checks as scripts/ci
         env:
           STAGE: ${{ inputs.stage }}
+          CATALOG_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash scripts/ci "$STAGE"
       - name: Compare the catalog with upstream releases
         if: >-

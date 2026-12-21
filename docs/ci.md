@@ -41,7 +41,15 @@
 | pg15 | PostgreSQL 15 の復元の反復、拡張の所有者不一致の拒否 | `scripts/ci pg15` |
 | pg16 | PostgreSQL 16 の復元、非標準ポートの別クラスタ | `scripts/ci pg16` |
 
+PR の release 工程では、マージ先の台帳と照合して既存の版が消えていないことも確認します。
+PR 以外では履歴があれば直前のコミットと比較します。手元で比較先を選ぶには、コミットを `CATALOG_BASE_SHA` に指定します。
+
+```bash
+CATALOG_BASE_SHA="$(git rev-parse main)" scripts/ci release
+```
+
 毎日 03:37 UTC（12:37 JST）と手動実行では、release 工程でさらに `python3 scripts/check_releases.py` を実行します。
+新系列の stable ブランチ公開前は main の見出しも使って検出します。台帳への取り込みは stable ブランチの公開後に行います。
 未収録の安定版は Summary に列挙され、この工程は失敗します。外部照合を再現するにはこのコマンドも実行します。
 GitHub Actions は公開リポジトリの標準 Ubuntu ランナーで、リポジトリは読み取り専用です。
 

@@ -4,6 +4,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from urllib.error import HTTPError
 
 from release_catalog import fetch, known_releases, release_series
 
@@ -14,11 +15,20 @@ def missing_releases(cache, additional=()):
     # Main may only mention x.y.0. Read each newly discovered stable branch
     # once as well, including any new series it in turn references.
     pending = ["main", *("stable-" + s for s in release_series([*known, *additional]))]
+    required = set(pending)
     visited = set()
     while pending:
         branch = pending.pop(0)
         visited.add(branch)
-        notes = fetch(cache, branch + "/CHANGELOG.md")
+        try:
+            notes = fetch(cache, branch + "/CHANGELOG.md")
+        except HTTPError as error:
+            # A new stable line may not have been branched yet. Keep the main
+            # heading in the report, but never publish an incomplete catalog.
+            if error.code != 404 or branch in required:
+                raise
+            print(f"{branch} is not available yet. Reporting upstream headings only.", file=sys.stderr)
+            continue
         tags = list(re.finditer(r"^## \[(\d+\.\d+\.\d+)\]", notes, re.M))
         if not tags:
             raise ValueError(f"No releases found on {branch}")
