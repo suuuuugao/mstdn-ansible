@@ -4,6 +4,9 @@
 
 リポジトリ直下で、SSH 接続先を指定した[確認用インベントリ](../roles/mastodon_healthcheck/README.md)を使います。
 対象を 1 台に限定し、既存のサービスを停止せずに確認できます。
+ソースの版と実行ファイルはアプリユーザーの権限で確認します。
+専用ホームを公開する必要はありません。接続ユーザーから sudo で
+`mastodon_app_user_name`（既定は `mastodon`）に切り替えられることを確認してください。
 
 ```bash
 ansible-playbook -i ~/inventory.yml playbooks/check.yml --limit example --check
