@@ -91,19 +91,9 @@ libjemalloc.so.2 の有無を checkout 前に確認します。再試行時も�
 
 ## 新しいリリースを追加する
 
-新系列は `scripts/release_catalog.py` の BRANCHES に追加します。空の一時ディレクトリを渡すと
-公式 stable ブランチの変更履歴、各タグの設定、GitHub Releases の公開ページを取得します。
-失敗時は同じディレクトリを指定して再開できます。
-
-```bash
-cache=$(mktemp -d)
-python3 scripts/release_catalog.py "$cache"
-git diff -- docs/releases.md playbooks/vars/releases.json
-python3 -m unittest discover -s tests
-```
-
-生成差分を公式ノートと照合し、個別の移行手順や例外、テスト範囲を CHANGELOG.md に記録します。
-テストはローカルの疑似サービスを使用し、実機の接続情報を必要としません。
+[版の選択と自動テスト](ci.md)に沿って `playbooks/vars/release.yml` を編集し、
+未収録の版があれば `python3 scripts/release_review.py --prepare` を実行します。
+生成差分を公式ノートと照合し、例外や追加の手動作業がある場合は変更履歴に明記してください。
 
 ## 4.7.2 から 4.7.10 への確認例
 
@@ -170,7 +160,7 @@ ansible-playbook -i ~/staging.yml playbooks/staging.yml --limit isolated-example
 ## 定期確認
 
 公開リポジトリの GitHub Actions は通常の Ubuntu ランナーでテストを実行します。
-既定ブランチに取り込むと月曜 03:37 UTC のスケジュールと手動実行が有効になります。
+既定ブランチに取り込むと毎日 03:37 UTC のスケジュールと手動実行が有効になります。
 `python3 scripts/check_releases.py` は main と収録中の各 stable ブランチを読み、
 未収録版があれば実行サマリーに変更履歴の下書きを出して失敗終了します。
 自動コミット、サーバーへの接続、デプロイは行いません。
