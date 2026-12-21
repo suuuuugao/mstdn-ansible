@@ -7,6 +7,8 @@
 - name: Read the installed Mastodon source version
   ansible.builtin.slurp:
     src: "{{ mastodon_app_path | default('/home/mastodon/live') }}/lib/mastodon/version.rb"
+  become: true
+  become_user: "{{ mastodon_app_user_name | default('mastodon') }}"
   register: mastodon_plan_version_source
 
 - name: Extract the three numerical components without running application code

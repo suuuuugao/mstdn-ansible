@@ -15,6 +15,8 @@
     - "{{ mastodon_app_rbenv_root }}/versions/{{ mastodon_plan_target_ruby }}/bin/ruby"
     - "{{ mastodon_app_yarn_bin }}"
     - "{{ mastodon_app_node_bin_dir }}/node"
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
   register: mastodon_plan_runtime_paths
 
 - name: Report missing runtime files
