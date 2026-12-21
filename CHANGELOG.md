@@ -2,6 +2,10 @@
 
 ## 未リリース
 
+- [v1.0.0 のリリースノート案](docs/v1.0.0-candidate.md)に移行手順と試験範囲をまとめました。
+- [未収録リリースの確認と下書き PR の作成](docs/release-review.md)、
+  [リソースと Sidekiq の監視・通知](docs/monitoring.md)を追加しました。
+- [ランタイムの切り替えと切り戻し](docs/runtime-upgrade.md)の実測を記録しました。
 - [Ansible 自体の版と互換性、正式リリースの判断基準](docs/releasing.md)を定義しました。
 - 5.0.4 の [空の VM からの通常構築](docs/ubuntu-validation.md)を 3 世代で検証しました。
   Yarn の低メモリ設定は任意です。検証用 FFmpeg のリンクを修正し、合成動画を確認しました。
