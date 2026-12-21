@@ -1,0 +1,26 @@
+#!/bin/bash
+# Read selected runtime versions and the running executables in an isolated VM.
+set -euo pipefail
+[[ $EUID == 0 ]]
+/usr/local/bin/lab-verify-guest
+cd /home/mastodon/live
+grep -qx 'LOCAL_DOMAIN=mastodon.test' .env.production
+grep -qx 'DB_NAME=mastodon_lab' .env.production
+app() { runuser -u mastodon -- /usr/local/bin/lab-run live "$@"; }
+redis() { /opt/native/bin/redis-cli -e --raw -h 127.0.0.1 -p 6379 "$@"; }
+for unit in mastodon-web mastodon-sidekiq01 mastodon-streaming@4000 redis-server; do
+  systemctl is-active --quiet "$unit"
+  pid=$(systemctl show -p MainPID --value "$unit")
+  [[ $pid =~ ^[1-9][0-9]*$ ]]
+  printf '%s %s %s\n' "$unit" "$(systemctl show -p InvocationID --value "$unit")" "$(readlink -e "/proc/$pid/exe")"
+done
+app ruby --disable-gems -e 'puts "ruby #{RUBY_VERSION}"; abort unless RUBY_VERSION == File.read(".ruby-version").strip'
+app node -p '"node " + process.version'
+redis info server | tr -d '\r' | grep '^redis_version:'
+for set in retry schedule; do
+  count=$(redis zcard "$set")
+  [[ $count =~ ^[0-9]+$ ]]
+  echo "$set $count"
+done
+curl -fsS --max-time 10 http://127.0.0.1:8080/health >/dev/null
+curl -fsS --max-time 10 http://127.0.0.1:8080/api/v1/streaming/health >/dev/null

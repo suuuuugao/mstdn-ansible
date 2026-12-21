@@ -1,5 +1,7 @@
 # Ubuntu の専用 VM での Mastodon 更新検証
 
+Ruby、Node.js、Redis の版を変更するときは [切替と再起動の検査](../../docs/runtime-upgrade.md)を参照してください。
+
 専用 KVM ゲストで 4.7.2 を新規構築し、同じ PostgreSQL とメディアを引き継いで 4.7.10、5.0.4 の順に更新した。Docker は使っていない。検証対象は [native_lab.yml](../../playbooks/native_lab.yml) とこのディレクトリのスクリプト。後続の試験では mastodon_app_packages のビルド処理と mastodon_healthcheck も使用した。別の DB とソースで行った update.yml の 4.7.10 → 5.0.4 試験は[最終チェック](../../docs/final-check.md)に記載。staging.yml の全工程による実更新は検証範囲外。
 
 ## 初回 KVM 試験の実測
