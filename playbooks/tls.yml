@@ -1,0 +1,47 @@
+---
+- name: Install or renew the optional Mastodon TLS endpoint
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Require explicit management of one endpoint
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - mastodon_manage_tls | default(false) | bool
+          - mastodon_app_local_domain is match('^[a-zA-Z0-9.-]+$')
+          - mastodon_tls_certificate is abs
+          - mastodon_tls_private_key is abs
+          - mastodon_tls_ca_file is not defined or mastodon_tls_ca_file is abs
+          - mastodon_tls_listen | default('127.0.0.1') in ['127.0.0.1', '0.0.0.0']
+          - mastodon_nginx_port | default(8080) | string is match('^[0-9]+$')
+          - 1 <= mastodon_nginx_port | default(8080) | int <= 65535
+          - mastodon_nginx_port | default(8080) | int != 443
+
+    - name: Exclude maintenance during certificate renewal
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
+
+    - name: Change the TLS listener under the deployment lock
+      block:
+        - name: Check the pair and verify the certificate served after reload
+          ansible.builtin.script:
+            cmd: >-
+              files/mastodon_tls.py
+              {{ mastodon_app_local_domain | quote }}
+              {{ mastodon_tls_certificate | quote }}
+              {{ mastodon_tls_private_key | quote }}
+              {{ mastodon_tls_listen | default('127.0.0.1') }}
+              {{ mastodon_nginx_port | default(8080) | int }}
+              {{ mastodon_tls_ca_file | default('-') | quote }}
+              {{ '--check' if ansible_check_mode else '' }}
+            executable: /usr/bin/python3
+          become: true
+          check_mode: false
+          register: mastodon_tls_result
+          changed_when: "'TLS change' in mastodon_tls_result.stdout"
+      always:
+        - name: Finish the TLS operation
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release
