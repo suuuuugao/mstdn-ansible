@@ -110,3 +110,6 @@ sudo -Hu mastodon python3 /usr/local/share/load.py
 専用インベントリを手動作成する場合は導入した版に合わせて `mastodon_postgresql_major` を指定してください。
 
 [Ansible から実施する切り戻し試験](../../docs/disaster-recovery.md#db-移行後の切り戻し試験)は、書き込み再開後の拒否も確認します。
+
+PostgreSQL 16・18 のアプリ稼働、15 からの論理移行、照合と切り戻しは
+[DB メジャー更新の検証](../../docs/postgresql-upgrade.md)を参照してください。
