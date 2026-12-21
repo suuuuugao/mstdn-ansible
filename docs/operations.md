@@ -87,6 +87,11 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 通常の構築でもパッケージ変更前に同じ検査を行います。サービス設定などのタグ単独実行では構築用の版指定は不要です。
 この検査はパッケージの提供状況や実際のビルド結果を保証しません。ソース取得後にロールが lockfile を検査します。
 
+## 公開前の通信検査
+
+- [任意の nginx TLS 終端と証明書更新](tls.md)
+- [ローカル SMTP と 2 インスタンス間のフォロー・配送・再試行](federation-lab.md)
+
 ## Incus で対象 OS ごとの収束を検査する
 
 [自前の Gitea ジョブ](../.gitea/workflows/convergence.yml) の手動実行では `ubuntu` に
@@ -158,8 +163,3 @@ Mastodon 4.7.2、Ruby 4.0.6、Node.js 24.22.2 を使用します。
 
 更新、バックアップ、復元を同時に起動すると後発の操作が停止します。
 通信断の後は [ロックの確認手順](../roles/mastodon_operation/README.md#排他制御) を参照してください。
-
-## 公開前の通信検査
-
-- [任意の nginx TLS 終端と証明書更新](tls.md)
-- [ローカル SMTP と 2 インスタンス間のフォロー・配送・再試行](federation-lab.md)
