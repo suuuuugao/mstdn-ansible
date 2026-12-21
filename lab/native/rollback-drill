@@ -10,12 +10,18 @@ grep -qx 'LOCAL_DOMAIN=mastodon.test' "$app/shared/env"
 grep -qx 'DB_NAME=mastodon_lab' "$app/shared/env"
 snapshot=${1:?Supply a lab 4.7.10 backup}
 [[ $snapshot =~ ^[0-9]{8}T[0-9]{6}-before-5.0.4$ ]]
+mode=${2:-interrupted}
+[[ $mode == interrupted || $mode == resumed ]]
 src=/var/backups/mastodon/$snapshot
 cmp "$src/.env.production" "$app/shared/env"
 services=(mastodon-web mastodon-sidekiq01 mastodon-streaming@4000)
 pg() { runuser -u postgres -- "$@"; }
 as_app() { runuser -u mastodon -- "$@"; }
 check() { as_app python3 /usr/local/share/mastodon-check.py "$1"; }
+posts() {
+  as_app psql -XqAtw -v ON_ERROR_STOP=1 -d mastodon_lab \
+    -c 'COPY (SELECT id, account_id, text FROM statuses ORDER BY id) TO STDOUT' | sha256sum
+}
 check 5.0.4
 bash /usr/local/share/restore-check 4.7.10 "$snapshot"
 tmp=$(mktemp -d /var/lib/mastodon-drill.XXXXXXXX)
@@ -81,6 +87,7 @@ start_app
 check 4.7.10
 as_app lab-run live bundle exec rails runner /usr/local/share/volume.rb
 stop_app
+posts > "$tmp/frozen-posts"
 as_app pg_dump -Fc mastodon_lab > "$tmp/before.dump"
 systemctl start lab-redis
 as_app env SKIP_POST_DEPLOYMENT_MIGRATIONS=true lab-run 5.0.4 bundle exec rails db:migrate > "$tmp/migrations"
@@ -94,6 +101,16 @@ fi
 systemctl stop mastodon-web
 systemctl reset-failed mastodon-web || true
 systemctl stop lab-redis
+if [[ $mode == resumed ]]; then
+  as_app psql -Xqw -v ON_ERROR_STOP=1 -d mastodon_lab \
+    -c "UPDATE statuses SET text='edited after migration' WHERE id=110000000000000021"
+fi
+posts > "$tmp/current-posts"
+if ! cmp -s "$tmp/frozen-posts" "$tmp/current-posts"; then
+  echo 'Refusing rollback: posts changed after the freeze. Retaining the trial database.' >&2
+  exit 3
+fi
+[[ $mode == interrupted ]]
 mv /var/lib/lab-redis "$tmp/redis-migrated"
 rename_db mastodon_lab "$failed"
 restore_db mastodon_lab "$tmp/before.dump"
@@ -101,4 +118,5 @@ ln -sfn "$app/releases/4.7.10" "$app/live"
 start_app
 check 4.7.10
 [[ $(as_app psql -XAt mastodon_lab -c 'SELECT count(*) FROM statuses') == 100002 ]]
+posts | cmp - "$tmp/frozen-posts"
 echo 'Rollback verified: 4.7.10, 100002 statuses'

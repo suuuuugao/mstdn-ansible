@@ -99,3 +99,35 @@
   check_mode: false
   changed_when: false
   when: mastodon_restore_preserve_pg_stat_statements | bool
+
+- name: Refuse to replace existing extensions owned by another role
+  ansible.builtin.shell:
+    chdir: "{{ mastodon_restore_src }}"
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      db_user={{ mastodon_restore_db_user | quote }}
+      if [[ $(id -un) != "$db_user" ]]; then
+        set -- runuser -u "$db_user" --
+      fi
+      foreign=$("$@" psql -XAtw -v ON_ERROR_STOP=1 \
+        -h {{ mastodon_restore_db_host | quote }} -p {{ mastodon_restore_db_port | quote }} \
+        -d {{ mastodon_restore_target_db | quote }} \
+        -c "SELECT extname FROM pg_catalog.pg_extension WHERE NOT pg_catalog.pg_has_role(extowner, 'USAGE')")
+      pg_restore --list < database.dump |
+        awk -v preserve={{ mastodon_restore_preserve_pg_stat_statements | bool | ternary(1, 0) }} \
+            -v names="$foreign" '
+          BEGIN { n = split(names, rows, "\n"); for (i = 1; i <= n; i++) other[rows[i]] = 1 }
+          /^[0-9]+; [0-9]+ [0-9]+ EXTENSION - / {
+            sub(/^[0-9]+; [0-9]+ [0-9]+ EXTENSION - /, ""); sub(/[[:space:]]+$/, "")
+            if (!(preserve && $0 == "pg_stat_statements") && ($0 in other)) {
+              print "Restore user cannot replace extension " $0 > "/dev/stderr"
+              bad = 1
+            }
+          }
+          END { if (bad) exit 1 }'
+  become: true
+  environment:
+    PGCONNECT_TIMEOUT: "5"
+  check_mode: false
+  changed_when: false

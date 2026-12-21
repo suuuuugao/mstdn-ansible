@@ -211,3 +211,24 @@ if [[ ${PG_MAJOR:-16} == 16 ]]; then
   [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 42 ]]
   echo 'Non-default database port isolated'
 fi
+
+if [[ ${PG_MAJOR:-16} == 15 ]]; then
+  stage=extension-ownership
+  sql -c 'CREATE ROLE restore_probe'
+  sql -d source_db -c 'CREATE EXTENSION unaccent'
+  sql -d restored_db -c 'CREATE EXTENSION unaccent'
+  play backup -e mastodon_backup_timestamp=foreign
+  cat >"$work/psql" <<'SCRIPT'
+#!/bin/bash
+exec docker exec -i -e "PGOPTIONS=-c role=restore_probe" "$DRILL_DB" psql -U postgres "$@"
+SCRIPT
+  for mode in --check normal; do
+    flag=()
+    if [[ $mode == --check ]]; then flag+=(--check); fi
+    refuse restore "${flag[@]}" -e "$confirm" -e "$preserve" -e mastodon_restore_backup_timestamp=foreign
+    grep -q 'cannot replace extension unaccent' "$work/failure.log"
+    if grep -q 'Stop all configured services' "$work/failure.log"; then exit 1; fi
+  done
+  [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 42 ]]
+  echo 'Extension owner mismatch refused before stopping services'
+fi

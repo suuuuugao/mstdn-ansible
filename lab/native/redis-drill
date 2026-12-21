@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Recover synthetic Sidekiq queues using disposable Redis processes without TCP."""
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+
+def wait_until(test, server):
+    for _ in range(200):
+        if server.poll() is not None:
+            raise RuntimeError('Temporary Redis stopped')
+        if test():
+            return
+        time.sleep(0.1)
+    raise TimeoutError('Temporary Redis did not become ready')
+
+
+@contextmanager
+def run(folder, aof):
+    sock = folder / 'redis.sock'
+    command = ['redis-server', '--port', '0', '--unixsocket', str(sock), '--unixsocketperm', '700',
+               '--dir', str(folder), '--appendonly', 'yes' if aof else 'no', '--save', '', '--daemonize', 'no']
+    client = ['redis-cli', '-s', str(sock)]
+
+    def query(*args):
+        return subprocess.check_output(client + ['--raw', '-e', *args], text=True, timeout=5).strip()
+
+    with subprocess.Popen(command, stdout=subprocess.DEVNULL) as server:
+        try:
+            wait_until(sock.exists, server)
+            if query('ping') != 'PONG':
+                raise RuntimeError('Unexpected Redis response')
+            yield query, server
+        finally:
+            try:
+                subprocess.run(client + ['shutdown', 'nosave'], timeout=5, check=False)
+            finally:
+                if server.poll() is None:
+                    server.terminate()
+
+
+def queues(query):
+    return [query('smembers', 'queues'), query('lrange', 'queue:drill', '0', '-1'),
+            query('zrange', 'retry', '0', '-1', 'withscores'),
+            query('zrange', 'schedule', '0', '-1', 'withscores')]
+
+
+def verify(query, expected):
+    if queues(query) != expected or len(set(expected[1].splitlines())) != 2:
+        raise RuntimeError('Queue payloads, order or scores changed')
+
+
+def main():
+    os.umask(0o077)
+    with tempfile.TemporaryDirectory() as lab:
+        source, target = Path(lab) / 'source', Path(lab) / 'target'
+        source.mkdir()
+        target.mkdir()
+        with run(source, True) as (query, _):
+            jobs = [json.dumps(dict(queue='drill', jid=f'{i:024x}', args=[i])) for i in range(4)]
+            query('sadd', 'queues', 'drill')
+            query('lpush', 'queue:drill', jobs[0], jobs[1])
+            query('zadd', 'retry', '4102444800', jobs[2])
+            query('zadd', 'schedule', '4102444900', jobs[3])
+            expected = queues(query)
+            if query('save') != 'OK':
+                raise RuntimeError('Snapshot failed')
+        subprocess.run(['redis-check-rdb', str(source / 'dump.rdb')], stdout=subprocess.DEVNULL, check=True)
+        shutil.copyfile(source / 'dump.rdb', target / 'dump.rdb')
+        with run(target, False) as (query, server):
+            verify(query, expected)
+            query('config', 'set', 'appendonly', 'yes')
+
+            def synced():
+                info = query('info', 'persistence').splitlines()
+                return all(entry in info for entry in ['aof_enabled:1', 'aof_rewrite_in_progress:0',
+                                                       'aof_last_bgrewrite_status:ok'])
+            wait_until(synced, server)
+        (target / 'dump.rdb').rename(target / 'saved.rdb')
+        with run(target, True) as (query, _):
+            verify(query, expected)
+            if [query('rpop', 'queue:drill') for _ in range(3)] != [jobs[0], jobs[1], '']:
+                raise RuntimeError('Unexpected queue consumption')
+        print('RDB restore and AOF restart passed: queued=2 retry=1 scheduled=1 remaining=0 queued jobs')
+
+
+if __name__ == '__main__':
+    main()
