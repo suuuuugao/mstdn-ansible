@@ -1,7 +1,7 @@
 # Mastodon on Ubuntu with Ansible
 
 [![Ansible CI](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml)
-[日本語](README_ja.md) · [Changelog](CHANGELOG.md) · [AGPL-3.0](LICENSE)
+[日本語](README_ja.md) · [Changelog](CHANGELOG.md) · [Release process (Japanese)](docs/releasing.md) · [AGPL-3.0](LICENSE)
 
 Install [Mastodon](https://joinmastodon.org/) from source and run Web, Sidekiq and Streaming as systemd services. Each playbook handles one operation, so you can check a running instance, plan an upgrade or verify a backup independently.
 

@@ -1,7 +1,7 @@
 # Mastodon を Ansible で構築・運用する
 
 [![Ansible CI](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml)
-[English](README.md) · [変更履歴](CHANGELOG.md) · [AGPL-3.0](LICENSE)
+[English](README.md) · [変更履歴](CHANGELOG.md) · [Ansible のリリース手順](docs/releasing.md) · [AGPL-3.0](LICENSE)
 
 Ubuntu 上で [Mastodon](https://joinmastodon.org/) をソースから構築し、systemd で Web・Sidekiq・Streaming を運用するための Playbook 集です。稼働確認、更新計画、バックアップ、DB 移行を含むアップグレード、復元を目的別に実行できます。
 
