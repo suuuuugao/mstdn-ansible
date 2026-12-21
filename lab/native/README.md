@@ -108,3 +108,5 @@ sudo -Hu mastodon python3 /usr/local/share/load.py
 
 検証 DB のメジャーは作成時に `LAB_POSTGRESQL_MAJOR` で選択できます。Jammy は従来どおり 14 が既定です。
 専用インベントリを手動作成する場合は導入した版に合わせて `mastodon_postgresql_major` を指定してください。
+
+[Ansible から実施する切り戻し試験](../../docs/disaster-recovery.md#db-移行後の切り戻し試験)は、書き込み再開後の拒否も確認します。

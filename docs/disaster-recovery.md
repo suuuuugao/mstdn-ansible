@@ -43,3 +43,34 @@ Ubuntu 24.04.5、3 vCPU、2 GiB、スワップなしの空の KVM に Mastodon 5
 この DB を別名で残し、別の空 DB で上記手順を実施しました。
 [#143](https://github.com/suuuuugao/mstdn-ansible/issues/143) の修正後は、失敗した構成をサービス停止前に拒否し、
 正しい構成で事前検査が成功することを確認しました。[拡張の準備](../roles/mastodon_restore/README.md)も参照してください。
+
+## DB 移行後の切り戻し試験
+
+[専用 VM の障害試験](../lab/native/README.md#障害試験負荷試験)で
+5.0.4 の状態から 4.7.10 の検証用コピーを作り、10 万件の合成投稿を追加します。
+前提はサービスを切り替えてよい専用の複製 VM と、5.0.4 への更新前に取得した世代です。
+`native_mastodon_lab` の loopback 接続だけを使います。以下を検証用の変数ファイルに保存し、
+世代名を手元の実際の名前に置き換えます。
+
+```yaml
+mastodon_rollback_target: v4.7.10
+mastodon_rollback_snapshot: 20261220T164751-before-5.0.4
+mastodon_rollback_writes_resumed: false
+```
+
+```bash
+ansible-playbook -i "$lab/hosts.ini" playbooks/rollback_lab.yml --check -e @trial.yml
+ansible-playbook -i "$lab/hosts.ini" playbooks/rollback_lab.yml -e @trial.yml \
+  -e mastodon_rollback_confirm=20261220T164751-before-5.0.4
+```
+
+Ubuntu 22.04 の複製で次の動作を確認しました。
+
+- 再開済みの指定は事前検査で拒否しました。
+- 18 件の事前移行後に起動失敗を再現しました。退避した DB に戻し、4.7.10 の起動と
+  100,002 投稿の ID、アカウント ID、本文の一致を確認しました。
+- `-e mastodon_rollback_drill_mode=resumed` で試験用 DB の投稿 1 件を変更すると、
+  旧世代への切り戻しを拒否しました。試験用 DB を保全し、退避していた元の 5.0.4 を再検査しました。
+
+これは隔離した検証用コピーを切り替える試験です。検査対象外のテーブルの書き込みや
+配送済みジョブは投稿の照合だけでは検知できません。既存の本番サービスの自動巻き戻しには使えません。
