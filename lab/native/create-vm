@@ -4,6 +4,11 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 root=$PWD
+case ${LAB_PREPARE_INSTALL:-0} in
+  0) ;;
+  1) [[ -z ${3:-} ]] ;;
+  *) exit 2 ;;
+esac
 dir=${1:?New absolute directory outside this checkout}
 source lab/native/guest-profile "${LAB_OS:-jammy}"
 image=$(realpath "${2:?Verified Ubuntu amd64 cloud image}")
@@ -64,8 +69,10 @@ package_update: false
 package_upgrade: false
 runcmd:
   - [systemctl, disable, --now, apt-daily.timer, apt-daily-upgrade.timer, unattended-upgrades]
-  - [useradd, -m, -s, /bin/bash, mastodon]
 CONFIG
+if [[ ${LAB_PREPARE_INSTALL:-0} == 0 ]]; then
+  echo '  - [useradd, -m, -s, /bin/bash, mastodon]' >>user-data
+fi
 genisoimage -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data
 qemu-img create -f qcow2 -F qcow2 -b "$image" guest.qcow2 65G
 echo "${LAB_ACCEL:-kvm}" >accel
@@ -88,7 +95,13 @@ for _ in {1..60}; do
   if ssh -F ssh.conf lab true 2>/dev/null; then break; fi
   sleep 3
 done
-ssh -F ssh.conf lab 'cloud-init status --wait && id mastodon'
+ssh -F ssh.conf lab 'cloud-init status --wait'
+if [[ ${LAB_PREPARE_INSTALL:-0} == 1 ]]; then
+  cd "$root"
+  lab/native/provision "$dir"
+  exit 0
+fi
+ssh -F ssh.conf lab 'id mastodon'
 if [[ -n ${3:-} ]]; then
   [[ $3 == /* && -f $3 ]]
   ln -s "$3" runtime.tar

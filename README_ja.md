@@ -141,6 +141,8 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 
 ## 初回構築
 
+メモリ 2 GiB で `/tmp` が tmpfs の場合は、構築用の設定に `mastodon_app_low_memory_yarn: true` と `mastodon_app_bundle_jobs: 1` を指定します。Yarn の依存取得時だけ一時ファイルを `/var/tmp` に置き、並列度と Node.js のヒープを制限します。[検証時の条件](docs/ubuntu-validation.md)も確認してください。
+
 **既存のサーバーにこの手順を適用しないでください。** 必要なパッケージを導入し、既定で UID 2000 のアプリ用ユーザー、PostgreSQL 15、DB ユーザーを作成します。UID の空き、Redis、対象版に必要なメディア処理ツール、メール配送、DNS、TLS を事前に確認してください。
 
 OS 全体の更新と不要パッケージ削除には[明示的な設定](roles/mastodon_sys_packages/README.md)が必要です。セキュリティ更新は別途計画してください。

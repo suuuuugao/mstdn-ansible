@@ -10,7 +10,7 @@ LAB = ROOT / "lab/native"
 
 class NativeLab(unittest.TestCase):
     def test_scripts(self):
-        for name in ("build", "download", "prepare-guest", "restore-check", "run", "provision", "rollback-drill", "create-vm", "guest-profile", "verify-guest"):
+        for name in ("build", "download", "prepare-install", "prepare-guest", "restore-check", "run", "provision", "rollback-drill", "create-vm", "guest-profile", "verify-guest"):
             with self.subTest(script=name):
                 subprocess.run(["bash", "-n", LAB / name], check=True)
         subprocess.run(["bash", "-n", ROOT / "roles/mastodon_app_packages/files/assets-5.0.4"], check=True)
@@ -79,5 +79,5 @@ class NativeLab(unittest.TestCase):
                 env = dict(ID="ubuntu", VERSION_ID=version, VERSION_CODENAME=name, HOST="mastodon-" + host, VIRT=virt)
                 result = subprocess.run(["bash", "-c", prefix + script, "_", port], env=env, capture_output=True)
                 self.assertEqual(result.returncode == 0, valid)
-        for entry in ("prepare-guest", "build", "run", "load.py", "volume.rb", "check.py", "restore-check", "rollback-drill"):
+        for entry in ("prepare-install", "prepare-guest", "build", "run", "load.py", "volume.rb", "check.py", "restore-check", "rollback-drill"):
             self.assertIn("verify-guest", (LAB / entry).read_text(), entry)

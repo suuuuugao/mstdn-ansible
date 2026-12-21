@@ -111,3 +111,59 @@ DB 初期化の繰り返しはスキーマの投入前に拒否されました�
 再起動の前後でアカウント、投稿 ID と内容、画像ハッシュ、配信アセット 29 件を照合しました。
 635 件の DB 移行が適用済みで、未適用と Sidekiq 再試行は 0 件、稼働検査はどちらも
 `ok=9 changed=0 failed=0` でした。
+
+## 空の VM からの通常構築と Yarn のメモリ対策
+
+[#125](https://github.com/suuuuugao/mstdn-ansible/issues/125) では、上記のキャッシュを使う試験と別に
+ユーザー、PostgreSQL、anyenv、アプリ、依存キャッシュのない Ubuntu cloud image から始めました。
+3 vCPU、2 GiB、スワップなし、仮想ディスク 65 GiB で 5.0.4 を新規導入しました。
+アプリと Ruby の事前ビルド、Gem と Yarn のキャッシュ、ローカル Git は使っていません。
+Node.js は nodenv が取得する配布物、FFmpeg 7.0.2 はハッシュを固定した配布バイナリです。
+全依存のソースビルドやオフライン構築を検証したものではありません。
+
+| Ubuntu | PGDG | 依存準備 | 初回 install | DB 初期化と起動 | install 再適用 |
+|---|---|---|---|---|---|
+| 22.04.5 | 14.25 | 2 分 54 秒 | 11 分 29 秒 | 58 秒 | 変更 0 |
+| 24.04.5 | 16.16 | 2 分 22 秒 | 11 分 47 秒 | 60 秒 | 変更 0 |
+| 26.04.1 | 18.7 | 2 分 7 秒 | Yarn で停止、対策後の再実行 73 秒 | 65 秒 | 変更 0 |
+
+所要時間は各工程のログから集計し、手動操作の待ち時間は除外しました。
+22.04 と 24.04 では通常の Yarn 設定で完了しました。26.04 の初回は Yarn の Fetch 中に
+カーネルがプロセスを終了しました。並列数だけを下げた再試験でも停止し、
+メモリ上の `/tmp` に一時ファイルが合計 713 MiB 残りました。
+再起動して失敗時のダウンロードキャッシュを退避し、`mastodon_app_low_memory_yarn: true`
+で空のキャッシュから取得しました。ネットワーク並列数 4、ワーカー 1、
+Node.js の old space 512 MiB、一時ファイルは `/var/tmp` です。
+この設定は Yarn の install だけに適用されます。`/var/tmp` の空きとマウント先も確認してください。
+ヒープの設定はプロセス全体のメモリ上限ではありません。
+
+### 再現手順
+
+1. [VM 作成手順](../lab/native/README.md)の署名・ハッシュ検証を済ませ、
+   空きポートと新しいディレクトリを用意します。例えば次のように初回構築の準備で止めます。
+   同じポートで起動済みの VM は再利用しません。
+
+   ```bash
+   LAB_PREPARE_INSTALL=1 LAB_OS=noble lab/native/create-vm "$dir" "$image"
+   ```
+
+2. [準備スクリプト](../lab/native/prepare-install)は Redis 7.4.2 と、22.04 では
+   libvips 8.13.3 をビルドします。24.04・26.04 では OS の libvips を使います。
+   nginx と jemalloc を導入し、Web・Sidekiq・Streaming にループバック限定の
+   systemd 設定を置きます。ここではまだアプリを導入しません。
+3. [初回構築](../README_ja.md#初回構築)のインベントリに `$dir/hosts.ini` を使います。
+   検証専用の秘密値、`mastodon.test`、DB 名 `mastodon_lab`、ローカルの DB と Redis、
+   5.0.4、Ruby 4.0.10、Node.js 24.22.2、`mastodon_app_bundle_jobs: 1` を指定します。
+   DB メジャーはインベントリの値を使用し、追加変数で上書きしません。
+   `mastodon_manage_nginx` と systemd を有効化し、サービス名は
+   `mastodon-web`、`mastodon-sidekiq01`、`mastodon-streaming@4000` に合わせます。
+4. `install.yml` に `mastodon_install_prepare_only: true` を渡し、タグを省略せず実行します。
+   手動でログディレクトリ、アプリ所有の空 DB、postgres 所有の
+   pg_stat_statements、pg_trgm、unaccent を用意しました。Web は 1 プロセス、
+   MAX_THREADS=3、Sidekiq は並列数 2 に設定しました。
+   `initialize.yml` の database、重複初期化の拒否、低メモリ設定での activate を確認します。
+5. 5.0.4 用の投稿と画像を作り、activate と install を再実行し、VM を再起動します。
+   3 世代とも yarn.lock は不変で、再適用はいずれも変更 0 件でした。
+   再起動前後で投稿 ID、画像の SHA-256、配信ファイル 29 件、適用済みの DB 移行 635 件を照合し、
+   未適用と再試行は 0 件、check は両方とも `ok=9 changed=0 failed=0` でした。
+   メールの配送と連合は別の試験です。

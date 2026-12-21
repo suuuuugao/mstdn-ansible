@@ -13,7 +13,9 @@
       ansible.builtin.command:
         argv: ["{{ mastodon_app_yarn_bin }}", install, --immutable]
         chdir: "{{ mastodon_app_path }}"
-      environment: "{{ mastodon_app_packages_environment }}"
+      environment: >-
+        {{ mastodon_app_packages_environment | combine(
+             mastodon_app_packages_yarn_limits if mastodon_app_low_memory_yarn | bool else {}) }}
       register: mastodon_app_packages_yarn
       changed_when: >-
         not mastodon_app_packages_yarn_before.stat.exists or

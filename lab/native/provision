@@ -14,6 +14,16 @@ source lab/native/guest-profile "$target_port"
 [[ $os == jammy || ! -f $dir/runtime.tar ]]
 grep -qx 'stricthostkeychecking true' <<<"$resolved" || grep -qx 'stricthostkeychecking yes' <<<"$resolved"
 "${remote[@]}" "bash -s -- $target_port" <lab/native/verify-guest
+if [[ ${LAB_PREPARE_INSTALL:-0} == 1 ]]; then
+  [[ ! -f $dir/runtime.tar ]]
+  "${remote[@]}" '! id mastodon && ! test -e /etc/postgresql && sudo mkdir -m 700 /inputs'
+  bash lab/native/download "$dir/assets"
+  tar cf - -C lab/native prepare-install verify-guest packages.txt inputs.sha256 redis.service \
+    -C "$dir/assets" redis.tar.gz ffmpeg.tar.xz vips.tar.gz |
+    "${remote[@]}" 'sudo tar xf - --no-same-owner -C /inputs'
+  "${remote[@]}" 'sudo bash /inputs/prepare-install'
+  exit 0
+fi
 "${remote[@]}" 'id mastodon && ! test -e /etc/postgresql && sudo mkdir -m 700 /inputs'
 bash lab/native/download "$dir/assets"
 python3 -B lab/native/seed_env.py "$dir/guest.env"

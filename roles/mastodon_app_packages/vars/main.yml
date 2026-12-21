@@ -6,3 +6,9 @@ mastodon_app_packages_environment:
   RAILS_ENV: "{{ mastodon_app_environment }}"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
   BUNDLE_FROZEN: 'true'
+
+mastodon_app_packages_yarn_limits:
+  TMPDIR: /var/tmp
+  YARN_NETWORK_CONCURRENCY: '4'
+  YARN_TASK_POOL_CONCURRENCY: '1'
+  NODE_OPTIONS: --max-old-space-size=512

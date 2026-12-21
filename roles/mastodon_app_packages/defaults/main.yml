@@ -12,5 +12,6 @@ mastodon_app_bundle_jobs: 2
 mastodon_force_reinstall_dependencies: false
 
 # Existing deployments retain their original build behaviour unless enabled.
+mastodon_app_low_memory_yarn: false
 mastodon_app_low_memory_assets: false
 mastodon_app_build_services: []

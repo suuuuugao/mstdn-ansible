@@ -1,0 +1,49 @@
+#!/bin/bash
+# Extra services for fresh, isolated install.yml trials. Do not populate anyenv or the application.
+set -euo pipefail
+cd /inputs
+bash verify-guest
+source /etc/os-release
+[[ $EUID == 0 && ! -e /home/mastodon && ! -e /etc/postgresql && ! -e /opt/native ]]
+[[ $(nproc) == 3 && $(awk '/^MemTotal:/{print $2}' /proc/meminfo) -le 2097152 ]]
+grep -E '  (redis.tar.gz|ffmpeg.tar.xz|vips.tar.gz)$' inputs.sha256 |sha256sum -c -
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+apt-get -o Acquire::Retries=3 -o Acquire::Languages=none update
+read -ra packages <packages.txt
+if [[ $VERSION_CODENAME != jammy ]]; then packages+=(libvips42t64); fi
+apt-get install -o Acquire::Retries=3 --no-install-recommends -y "${packages[@]}" nginx redis-server acl
+systemctl disable --now redis-server
+install -d /opt/ffmpeg-static /opt/native /build
+tar --no-same-owner -xf ffmpeg.tar.xz -C /opt/ffmpeg-static --strip-components=1
+for exe in ffmpeg ffprobe; do ln -s "/opt/ffmpeg-static/bin/$exe" "/usr/local/bin/$exe"; done
+cd /build
+tar --no-same-owner -xf /inputs/redis.tar.gz
+make -C redis-7.4.2 -j2 OPTIMIZATION=-O2 MALLOC=libc PREFIX=/opt/native install
+if [[ $VERSION_CODENAME == jammy ]]; then
+  tar --no-same-owner -xf /inputs/vips.tar.gz
+  (
+    cd vips-8.13.3
+    ./configure --prefix=/opt/native --disable-static --disable-introspection --without-magick --disable-dependency-tracking
+    make -j2
+    make install
+  )
+  echo /opt/native/lib > /etc/ld.so.conf.d/mastodon-lab.conf
+  ldconfig
+fi
+install -m644 /inputs/redis.service /etc/systemd/system/redis-server.service
+for app in mastodon-web mastodon-sidekiq01 mastodon-streaming@4000; do
+  install -d "/etc/systemd/system/$app.service.d"
+  cat >"/etc/systemd/system/$app.service.d/isolated.conf" <<'DROP'
+[Service]
+IPAddressDeny=any
+IPAddressAllow=localhost
+Environment=MAX_THREADS=3 WEB_CONCURRENCY=0
+DROP
+done
+systemctl daemon-reload
+systemctl enable --now redis-server
+for i in {1..60}; do
+  if /opt/native/bin/redis-cli ping 2>/dev/null |grep -q PONG; then exit 0; fi
+  sleep 1
+done
+exit 1

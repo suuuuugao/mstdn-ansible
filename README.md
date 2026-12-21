@@ -148,6 +148,8 @@ System upgrades and removal of unused packages now require [explicit settings](r
 
 ### Prepare settings and secrets
 
+On a 2 GiB host with a memory-backed `/tmp`, set `mastodon_app_low_memory_yarn: true` and `mastodon_app_bundle_jobs: 1` in the install settings. This moves Yarn temporary files to `/var/tmp` and limits concurrency and the Node.js heap during installation. Check [disk and build requirements](docs/ubuntu-validation.md).
+
 Copy the [sample settings](group_vars/all/main.yml). Edit `$site/install.yml` to select the domain, Mastodon, Ruby and Node.js versions, paths, database, Redis and SMTP settings. In the editor opened by `ansible-vault create`, enter `vault_postgresql_password` and the other secrets you need as YAML. See the [Vault variable map](docs/vault-usage.md).
 
 ```bash
