@@ -127,3 +127,23 @@ Mastodon 4.7.2、Ruby 4.0.6、Node.js 24.22.2 を使用します。
 
 デバッグ用の `keep_instance=true` を選ぶ場合、残したインスタンスの削除も担当者が行います。
 テスト用のインベントリと Vault パスワードファイルは保持設定にかかわらず破棄します。
+
+## PostgreSQL の接続先
+
+稼働確認とバックアップは `mastodon_pg_hostname` と `mastodon_pg_port` を使います。
+接続先は 1 つだけ指定できます。個別に上書きする場合は次の変数を指定します。
+
+| 操作 | ホスト名またはソケットのディレクトリ | ポート |
+|---|---|---|
+| 稼働確認 | `mastodon_healthcheck_db_host` | `mastodon_healthcheck_db_port` |
+| バックアップ | `mastodon_backup_db_host` | `mastodon_backup_db_port` |
+| 復元 | `mastodon_restore_db_host` | `mastodon_restore_db_port` |
+
+復元先の既定は `/var/run/postgresql`、5432 です。別 DB の試験では、ホスト・ポート・
+`mastodon_restore_target_db` と全ファイルの復元先を明示してください。
+`mastodon_restore_use_app_settings: true` でアプリの設定を継承すると、アプリ用の DB や
+ファイルが上書きされる可能性があります。個別指定が優先されます。
+
+従来の libpq の環境変数で接続先を選択していた場合は上記の変数に移してください。
+各操作の `*_db_user` は実行する OS ユーザーです。TCP 接続ではそのユーザーに
+非対話の接続設定を用意してください。アプリ用パスワードは自動的に渡しません。

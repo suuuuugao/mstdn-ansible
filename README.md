@@ -122,7 +122,7 @@ The snapshot lives on the target under `/var/backups/mastodon/<timestamp>/`. By 
 
 - If you use a custom database name, application path or service list, adjust both the [backup](roles/mastodon_backup/defaults/main.yml) and [restore](roles/mastodon_restore/defaults/main.yml) settings.
 - Back up Redis, external object storage, systemd drop-ins and the optional nginx template's `conf.d` directory separately.
-- `restore.yml --check` inspects checksums, archives and destination directories. For an actual restore, remove `--check` and explicitly set `mastodon_restore_confirm=true`. **Restores overwrite both database objects and files.** Rehearse on an [isolated restore host](roles/mastodon_restore/README.md) first.
+- `restore.yml --check` requires a single host. It checks checksums, archives, destination directories and the database name on the [selected PostgreSQL connection](docs/operations.md#postgresql-の接続先). For an actual restore, remove `--check` and explicitly set `mastodon_restore_confirm=true`. **Restores overwrite both database objects and files.** Rehearse on an [isolated restore host](roles/mastodon_restore/README.md) first.
 
 ## Apply an upgrade
 

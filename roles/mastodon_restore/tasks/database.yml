@@ -22,6 +22,7 @@
         fi
         args+=(--use-list="$temp/toc")
       fi
-      "$@" pg_restore --no-password --single-transaction --clean --if-exists --no-owner \
+      "$@" pg_restore --no-password -h {{ mastodon_restore_db_host | quote }} -p {{ mastodon_restore_db_port | quote }} \
+        --single-transaction --clean --if-exists --no-owner \
         "${args[@]}" -d {{ mastodon_restore_target_db | quote }} < database.dump
   changed_when: true

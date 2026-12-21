@@ -34,3 +34,5 @@ mastodon_restore_services: [social-web, social-worker, social-streaming]
 指定したファイル名は各ディレクトリ直下の通常ファイルに限ります。空配列、パス、リンク、欠落は拒否します。
 `backup.yml --check` で選択対象を確認できます。保存形式とアーカイブ名は共通です。
 復元の前に `tar -tzf` でファイル名を照合し、保存世代に合わせて宛先ディレクトリを明示してください。
+
+[PostgreSQL の接続先と既存設定の移行](../../docs/operations.md#postgresql-の接続先)を参照してください。

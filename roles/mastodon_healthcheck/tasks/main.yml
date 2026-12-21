@@ -2,13 +2,17 @@
 - name: Validate health check settings
   ansible.builtin.assert:
     that:
+      - mastodon_healthcheck_db_host is string and mastodon_healthcheck_db_host | length > 0 and ',' not in mastodon_healthcheck_db_host
+      - mastodon_healthcheck_db_port | string is match('^[0-9]+$') and 1 <= mastodon_healthcheck_db_port | int <= 65535
       - mastodon_healthcheck_db_mode in ['query', 'ready']
       - mastodon_healthcheck_services | length > 0
       - mastodon_healthcheck_expected_version | length == 0 or mastodon_healthcheck_instance_url | length > 0
 
 - name: Check PostgreSQL with a read-only query
   ansible.builtin.command:
-    argv: [psql, -X, -w, -d, "{{ mastodon_healthcheck_db_name }}", -Atc, "SELECT 1;"]
+    argv: [psql, -X, -w,
+           -h, "{{ mastodon_healthcheck_db_host }}", -p, "{{ mastodon_healthcheck_db_port }}",
+           -d, "{{ mastodon_healthcheck_db_name }}", -Atc, "SELECT 1;"]
   environment:
     PGCONNECT_TIMEOUT: "5"
   become: true
@@ -21,7 +25,9 @@
 
 - name: Check PostgreSQL readiness without privilege escalation
   ansible.builtin.command:
-    argv: [pg_isready, -t, "5", -U, "{{ mastodon_healthcheck_db_user }}", -d, "{{ mastodon_healthcheck_db_name }}"]
+    argv: [pg_isready, -t, "5", -U, "{{ mastodon_healthcheck_db_user }}",
+           -h, "{{ mastodon_healthcheck_db_host }}", -p, "{{ mastodon_healthcheck_db_port }}",
+           -d, "{{ mastodon_healthcheck_db_name }}"]
   register: mastodon_healthcheck_pg_ready
   changed_when: false
   failed_when: false

@@ -50,3 +50,5 @@ JSON の version が一致するまで 5 秒間隔で最大 42 回再試行し�
 HTTP リダイレクトは追いません。Web・Streaming の health と組み合わせてください。
 
 [共通設定の継承と既存環境の移行](../../docs/operations.md#共通設定と運用ロールの優先順位)も参照してください。
+
+[PostgreSQL の接続先と既存設定の移行](../../docs/operations.md#postgresql-の接続先)を参照してください。

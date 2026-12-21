@@ -121,7 +121,7 @@ ansible-playbook -i "$inventory" playbooks/restore.yml --limit staging --check \
 
 - DB 名、アプリのパス、サービス名を変更した場合は、[バックアップ](roles/mastodon_backup/defaults/main.yml)と[復元](roles/mastodon_restore/defaults/main.yml)の両方の設定を合わせます。
 - Redis、外部ストレージ、systemd の drop-in、任意の nginx テンプレートが生成する `conf.d` は既定の保存範囲外です。
-- 上の `restore.yml --check` はチェックサム、アーカイブ、復元先を検査します。実際の復元には `--check` を外して `mastodon_restore_confirm=true` を明示します。**DB とファイルの両方を上書きするため、先に[隔離環境での復元手順](roles/mastodon_restore/README.md)を確認してください。**
+- 上の `restore.yml --check` は 1 台に限定してチェックサム、アーカイブ、復元先、[DB 接続先](docs/operations.md#postgresql-の接続先)と DB 名を検査します。実際の復元には `--check` を外して `mastodon_restore_confirm=true` を明示します。**DB とファイルの両方を上書きするため、先に[隔離環境での復元手順](roles/mastodon_restore/README.md)を確認してください。**
 
 ## 更新の実行
 

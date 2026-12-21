@@ -9,3 +9,5 @@ mastodon_backup_systemd_dir: "/etc/systemd/system"
 # null retains the historical selection. Explicit selections must not be empty.
 mastodon_backup_nginx_files: null
 mastodon_backup_systemd_files: null
+mastodon_backup_db_host: "{{ mastodon_pg_hostname | default('/var/run/postgresql') }}"
+mastodon_backup_db_port: "{{ mastodon_pg_port | default(5432) }}"
