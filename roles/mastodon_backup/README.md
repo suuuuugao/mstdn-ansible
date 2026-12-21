@@ -36,3 +36,5 @@ mastodon_restore_services: [social-web, social-worker, social-streaming]
 復元の前に `tar -tzf` でファイル名を照合し、保存世代に合わせて宛先ディレクトリを明示してください。
 
 [PostgreSQL の接続先と既存設定の移行](../../docs/operations.md#postgresql-の接続先)を参照してください。
+
+[専用 Redis と Sidekiq の退避・復旧試験](../../docs/redis-recovery.md)も参照してください。
