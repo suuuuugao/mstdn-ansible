@@ -35,7 +35,8 @@ class Playbooks(unittest.TestCase):
         self.directory = Path(temp.name)
         self.inventory = self.directory / "hosts.ini"
         self.inventory.write_text("[test]\nlocaltest ansible_connection=local\n")
-        self.variables = {"mastodon_app_path": str(self.directory), "ansible_become": False}
+        self.variables = {"mastodon_app_path": str(self.directory), "ansible_become": False,
+                          "mastodon_operation_lock_dir": str(self.directory / "operation.lock")}
 
     def run_play(self, name, success=True, check=True):
         result = subprocess.run(
@@ -167,6 +168,7 @@ class Playbooks(unittest.TestCase):
         (app / "fail-db").touch()
         failed = self.run_play("update", success=False, check=False)
         self.assertIn("Apply pre-deployment", failed)
+        self.assertFalse((self.directory / "operation.lock").exists())
         self.assertIn("two_phase", json.loads(marker.read_text())["steps"])
         self.assertNotIn("restart", log.read_text())
         (app / "fail-db").unlink()

@@ -3,5 +3,19 @@
 # 使い方: ansible-playbook -i inventory.yml playbooks/backup.yml
 - name: Mastodon backup
   hosts: all
-  roles:
-    - mastodon_backup
+  tasks:
+    - name: Exclude competing maintenance operations
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
+
+    - name: Run under the host lock
+      block:
+        - name: Run the backup role
+          ansible.builtin.import_role:
+            name: mastodon_backup
+      always:
+        - name: Finish the operation
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release

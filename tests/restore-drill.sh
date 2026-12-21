@@ -37,6 +37,7 @@ all:
     drill:
       ansible_connection: local
       ansible_become: false
+      mastodon_operation_lock_dir: "$work/operation.lock"
       mastodon_backup_dir: "$work/backups"
       mastodon_backup_timestamp: test
       mastodon_backup_db_name: source_db
@@ -58,6 +59,7 @@ YAML
 play() { ansible-playbook -i "$work/inventory.yml" "playbooks/$1.yml" "${@:2}"; }
 refuse() {
   if play "$@" >"$work/failure.log" 2>&1; then echo "Unexpected success $*"; exit 1; fi
+  test ! -e "$work/operation.lock"
   grep -Eq 'failed=1' "$work/failure.log" || { cat "$work/failure.log"; exit 1; }
 }
 refuse backup --check -e mastodon_backup_min_free_mib=999999999
