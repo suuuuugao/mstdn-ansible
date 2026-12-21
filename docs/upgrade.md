@@ -171,3 +171,23 @@ ansible-playbook -i ~/staging.yml playbooks/staging.yml --limit isolated-example
 `python3 scripts/check_releases.py` は main と収録中の各 stable ブランチを読み、
 未収録版があれば実行サマリーに変更履歴の下書きを出して失敗終了します。
 自動コミット、サーバーへの接続、デプロイは行いません。
+
+## 更新前のバージョン照合
+
+`plan.yml` は候補の Ruby、使用中の Node.js、PostgreSQL サーバー、Redis サーバー、
+libvips と FFmpeg を対象ホストのアプリユーザーで検査します。実際のインベントリと
+同じ DB 名・ユーザー名・接続先・ポート、Redis 接続先を設定して実行してください。
+権限が必要な場合は Vault に保管した `mastodon_pg_password` と `mastodon_redis_password` を
+利用します。クライアントの標準出力や認証情報は報告に含めません。
+
+| status | 読み方 |
+|---|---|
+| ok | 台帳の下限以上。Ruby は別途リリースが固定した版との一致も確認 |
+| below_minimum | 下限を満たさないため、更新前に依存関係を準備 |
+| unknown | 実行不可、認証失敗、タイムアウト、版の形式などを確認 |
+| not_specified | 台帳に下限の記載がないため測定を省略 |
+
+`mastodon_plan_psql_bin`、`mastodon_plan_redis_bin`、`mastodon_plan_ffmpeg_bin`、
+`mastodon_plan_vips_bin` で個別の実行ファイルを指定できます。
+libvips の既定は動的リンカーが解決する libvips.so.42 です。
+実測と台帳の比較は事前確認用です。更新処理は自動でパッケージを更新しません。

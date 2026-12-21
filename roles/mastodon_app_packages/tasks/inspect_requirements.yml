@@ -1,0 +1,43 @@
+---
+- name: Require an ordinary database name for the version check
+  ansible.builtin.assert:
+    that:
+      - mastodon_pg_name | default('mastodon_production') is match('^[a-zA-Z0-9_-]+$')
+      - mastodon_pg_port | default(5432) | int in range(1, 65536)
+      - mastodon_redis_port | default(6379) | int in range(1, 65536)
+
+- name: Inspect each dependency as the application user
+  vars:
+    mastodon_requirements_input:
+      minimum: "{{ mastodon_plan_catalog.mastodon_releases[mastodon_app_version].minimum }}"
+      ruby: "{{ mastodon_app_rbenv_root }}/versions/{{ mastodon_plan_target_ruby }}/bin/ruby"
+      node: "{{ mastodon_app_node_bin_dir }}/node"
+      postgresql:
+        client: "{{ mastodon_plan_psql_bin | default('/usr/bin/psql') }}"
+        host: "{{ mastodon_pg_hostname | default('/var/run/postgresql') }}"
+        port: "{{ mastodon_pg_port | default(5432) }}"
+        user: "{{ mastodon_pg_username | default('mastodon') }}"
+        database: "{{ mastodon_pg_name | default('mastodon_production') }}"
+      redis:
+        client: "{{ mastodon_plan_redis_bin | default('/usr/bin/redis-cli') }}"
+        host: "{{ mastodon_redis_hostname | default('127.0.0.1') }}"
+        port: "{{ mastodon_redis_port | default(6379) }}"
+      ffmpeg: "{{ mastodon_plan_ffmpeg_bin | default('ffmpeg') }}"
+      vips: "{{ mastodon_plan_vips_bin | default('') }}"
+  ansible.builtin.script:
+    cmd: "{{ playbook_dir }}/files/requirements_probe.py {{ mastodon_requirements_input | to_json | quote }}"
+    executable: /usr/bin/python3
+  become: true
+  become_user: "{{ mastodon_app_user_name }}"
+  environment: >-
+    {{ mastodon_app_packages_environment | combine({
+         'PGPASSWORD': mastodon_pg_password | default(''),
+         'REDISCLI_AUTH': mastodon_redis_password | default('') }) }}
+  register: mastodon_app_packages_requirements
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: Report installed versions and missing or unknown release requirements
+  ansible.builtin.debug:
+    msg: "{{ mastodon_app_packages_requirements.stdout | from_json }}"
