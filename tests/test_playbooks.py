@@ -237,7 +237,7 @@ class Playbooks(PlaybookCase):
         simulate("node/bin/nodenv")
         simulate("ruby/versions/4.0.10/bin/bundle")
         simulate("node/versions/24.1.0/bin/corepack")
-        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v" + versions[1],
+        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v5.0.0",
                               mastodon_staging_approved_tag="v5.0.0", mastodon_node_version="22.1.0",
                               mastodon_staging_services=["mstdn-drill-only.service"],
                               mastodon_staging_migration="two_phase",
