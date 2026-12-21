@@ -24,6 +24,12 @@ class InstallCheck(unittest.TestCase):
             self.assertIn('Require a local domain', result.stdout)
             self.assertIn('changed=0', result.stdout)
 
+    def test_build_space(self):
+        result = self.run_checks("playbooks/install.yml", mastodon_build_min_free_mib=999999999)
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("MiB required", result.stdout)
+
+
     def test_invalid_install_inputs(self):
         for values in [dict(mastodon_node_version='22.11.0'), dict(mastodon_app_local_domain='https://bad')]:
             result = self.run_checks('playbooks/install.yml', **values)

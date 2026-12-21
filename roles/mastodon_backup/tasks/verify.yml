@@ -1,0 +1,24 @@
+---
+- name: Verify all five files and archive formats before stopping services
+  become: true
+  ansible.builtin.shell:
+    chdir: "{{ mastodon_snapshot_path }}"
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      for dir in . ..; do
+        test "$(stat -c '%a:%u' "$dir")" = "700:$(id -u)"
+      done
+      test ! -L {{ mastodon_snapshot_path | quote }}
+      test ! -L {{ mastodon_snapshot_root | quote }}
+      set -- database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz
+      for file in "$@" SHA256SUMS; do
+        test -s "$file" && test ! -L "$file" || exit 1
+      done
+      sha256sum "$@" | cmp -s - SHA256SUMS
+      pg_restore --list < database.dump > /dev/null
+      for archive in public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz; do
+        tar -tzf "$archive" > /dev/null
+      done
+  check_mode: false
+  changed_when: false

@@ -1,0 +1,39 @@
+---
+- name: Require a snapshot name or an independently verified external backup ID
+  ansible.builtin.assert:
+    that:
+      - mastodon_update_backup_timestamp | default('') is string
+      - mastodon_update_external_backup_id | default('') is string
+      - (mastodon_update_backup_timestamp | default('') | length > 0) != (mastodon_update_external_backup_id | default('') | length > 0)
+      - mastodon_update_backup_timestamp | default('') is match('^([a-zA-Z0-9][a-zA-Z0-9_.-]*)?$')
+      - mastodon_update_external_backup_id | default('') is match('^([a-zA-Z0-9][a-zA-Z0-9_.-]*)?$')
+      - mastodon_backup_dir | default('/var/backups/mastodon') is abs
+      - mastodon_backup_dir | default('/var/backups/mastodon') != '/'
+    fail_msg: Specify mastodon_update_backup_timestamp or mastodon_update_external_backup_id after verifying the backup.
+
+- name: Identify the chosen recovery point
+  ansible.builtin.set_fact:
+    mastodon_update_recovery:
+      snapshot: >-
+        {{ (mastodon_backup_dir | default('/var/backups/mastodon')) ~ '/' ~ mastodon_update_backup_timestamp
+           if mastodon_update_backup_timestamp | default('') | length else '' }}
+      external_id: "{{ mastodon_update_external_backup_id | default('') }}"
+
+- name: Keep the same recovery point for interrupted updates
+  ansible.builtin.assert:
+    that: mastodon_update_plan.recovery | default(mastodon_update_recovery) == mastodon_update_recovery
+    fail_msg: The supplied recovery point differs from the saved plan. Inspect the interrupted upgrade.
+
+- name: Recheck the local dump and archives before checkout
+  ansible.builtin.import_role:
+    name: mastodon_backup
+    tasks_from: verify
+    public: false
+  vars:
+    mastodon_snapshot_path: "{{ mastodon_update_recovery.snapshot }}"
+    mastodon_snapshot_root: "{{ mastodon_backup_dir | default('/var/backups/mastodon') }}"
+  when: mastodon_update_recovery.snapshot | length > 0
+
+- name: Include the recovery point in newly saved plans
+  ansible.builtin.set_fact:
+    mastodon_update_plan: "{{ mastodon_update_plan | combine({'recovery': mastodon_update_recovery}) }}"

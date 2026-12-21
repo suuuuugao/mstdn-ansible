@@ -36,6 +36,17 @@
     {{ ([mastodon_backup_nginx_conf_dir] | product(mastodon_backup_nginx_files or []) | map('join', '/') | list)
        + ([mastodon_backup_systemd_dir] | product(mastodon_backup_systemd_files or []) | map('join', '/') | list) }}
 
+- name: Check available space for backup
+  ansible.builtin.import_role:
+    name: mastodon_operation
+    tasks_from: space
+    public: false
+  vars:
+    mastodon_space_min_mib: "{{ mastodon_backup_min_free_mib | default(1) }}"
+    mastodon_space_paths:
+      - "{{ mastodon_backup_dir }}"
+  become: true
+
 - name: Create a private snapshot and publish checksums last
   become: true
   when: not ansible_check_mode

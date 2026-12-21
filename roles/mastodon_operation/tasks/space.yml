@@ -1,0 +1,9 @@
+---
+- name: Check available space on each destination filesystem without writing files
+  ansible.builtin.script:
+    cmd: "space.py {{ item | quote }} {{ mastodon_space_min_mib | quote }}"
+    executable: /usr/bin/python3
+  loop: "{{ mastodon_space_paths | unique(case_sensitive=true) | list }}"
+  register: mastodon_operation_space
+  changed_when: false
+  check_mode: false

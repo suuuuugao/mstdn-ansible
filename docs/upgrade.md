@@ -36,11 +36,19 @@ ansible-playbook -i ~/inventory.yml playbooks/plan.yml --limit example --check -
   Streaming などの確認先は `mastodon_healthcheck_extra_urls` に追加できます。
   どの URL も更新したホストを直接確認できるものにします。
 
-専用の検証インベントリで、対象を確認してから適用します。
+更新が必要な場合は検査時と適用時に次のうち 1 つを指定します。
+
+- `mastodon_update_backup_timestamp` は `backup.yml` で取得した世代名です。保存先は `mastodon_backup_dir` です。ダンプの目録、tar、5 ファイルのチェックサムと保管先の権限を再検査します。
+- 外部で管理する場合は実際に復元できることを確認してから、機密を含まない保管 ID を `mastodon_update_external_backup_id` に指定してください。外部保管の内容は自動検査できません。
+
+新規計画は世代と保存場所または外部 ID を記録し、再開時に変更を拒否します。旧形式の中断計画に記録がない場合も検証済みの世代を明示してください。
+検査では別のインスタンスのバックアップや古い世代を自動判別できません。毎回対象と取得時刻を照合してください。
+
+専用の検証インベントリで、退避した世代を `snapshot` に指定してから適用します。
 
 ```bash
-ansible-playbook -i ~/inventory.yml playbooks/update.yml --limit staging --check
-ansible-playbook -i ~/inventory.yml playbooks/update.yml --limit staging
+ansible-playbook -i ~/inventory.yml playbooks/update.yml --limit staging -e "mastodon_update_backup_timestamp=$snapshot" --check
+ansible-playbook -i ~/inventory.yml playbooks/update.yml --limit staging -e "mastodon_update_backup_timestamp=$snapshot"
 ```
 
 チェックモードは版、パス、サービスなどを確認し、Git の切り替えや DB への書き込みを行いません。

@@ -4,5 +4,19 @@
 - name: Mastodon restore
   hosts: all
   gather_facts: false
-  roles:
-    - mastodon_restore
+  tasks:
+    - name: Exclude competing maintenance operations
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
+
+    - name: Run under the host lock
+      block:
+        - name: Run the restore role
+          ansible.builtin.import_role:
+            name: mastodon_restore
+      always:
+        - name: Finish the operation
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release

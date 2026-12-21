@@ -24,29 +24,14 @@
   ansible.builtin.set_fact:
     mastodon_restore_src: "{{ mastodon_restore_backup_dir }}/{{ mastodon_restore_backup_timestamp }}"
 
-- name: Verify all five files and archive formats before stopping services
-  become: true
-  ansible.builtin.shell:
-    chdir: "{{ mastodon_restore_src }}"
-    executable: /bin/bash
-    cmd: |
-      set -euo pipefail
-      for dir in . ..; do
-        test "$(stat -c '%a:%u' "$dir")" = "700:$(id -u)"
-      done
-      test ! -L {{ mastodon_restore_src | quote }}
-      test ! -L {{ mastodon_restore_backup_dir | quote }}
-      set -- database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz
-      for file in "$@" SHA256SUMS; do
-        test -s "$file" && test ! -L "$file" || exit 1
-      done
-      sha256sum "$@" | cmp -s - SHA256SUMS
-      pg_restore --list < database.dump > /dev/null
-      for archive in public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz; do
-        tar -tzf "$archive" > /dev/null
-      done
-  check_mode: false
-  changed_when: false
+- name: Check the snapshot before inspecting the restore target
+  ansible.builtin.import_role:
+    name: mastodon_backup
+    tasks_from: verify
+    public: false
+  vars:
+    mastodon_snapshot_path: "{{ mastodon_restore_src }}"
+    mastodon_snapshot_root: "{{ mastodon_restore_backup_dir }}"
 
 - name: Check restore destinations before stopping services
   become: true
@@ -58,6 +43,20 @@
     - "{{ mastodon_restore_systemd_dir }}"
   register: mastodon_restore_directory
   failed_when: not (mastodon_restore_directory.stat.isdir | default(false))
+
+- name: Check available space for restore
+  ansible.builtin.import_role:
+    name: mastodon_operation
+    tasks_from: space
+    public: false
+  vars:
+    mastodon_space_min_mib: "{{ mastodon_restore_min_free_mib | default(1) }}"
+    mastodon_space_paths:
+      - "{{ mastodon_restore_app_path }}"
+      - "{{ mastodon_restore_app_path ~ '/public/system' }}"
+      - "{{ mastodon_restore_nginx_conf_dir }}"
+      - "{{ mastodon_restore_systemd_dir }}"
+  become: true
 
 - name: Verify the destination database as the restore user before stopping any service
   ansible.builtin.shell:

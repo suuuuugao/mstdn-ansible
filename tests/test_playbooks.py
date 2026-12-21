@@ -35,7 +35,8 @@ class Playbooks(unittest.TestCase):
         self.directory = Path(temp.name)
         self.inventory = self.directory / "hosts.ini"
         self.inventory.write_text("[test]\nlocaltest ansible_connection=local\n")
-        self.variables = {"mastodon_app_path": str(self.directory), "ansible_become": False}
+        self.variables = {"mastodon_app_path": str(self.directory), "ansible_become": False,
+                          "mastodon_operation_lock_dir": str(self.directory / "operation.lock")}
 
     def run_play(self, name, success=True, check=True):
         result = subprocess.run(
@@ -153,6 +154,13 @@ class Playbooks(unittest.TestCase):
         self.assertIn("Check the target Ruby", self.run_play("update", success=False, check=False))
         self.assertFalse(marker.exists())
         simulate("node", "echo v24.1.0")
+        self.assertIn("Specify mastodon_update_backup_timestamp", self.run_play("update", False, False))
+        self.variables.update(mastodon_backup_dir=str(self.directory / 'backups'), mastodon_update_backup_timestamp='v4710')
+        self.assertIn("Verify all five", self.run_play("update", False, False))
+        self.assertFalse(marker.exists())
+        self.assertIn('      4', source.read_text())
+        del self.variables['mastodon_update_backup_timestamp']
+        self.variables['mastodon_update_external_backup_id'] = 'fixture-a'
         self.run_play("update")
         self.assertFalse(marker.exists())
         self.assertNotIn("restart", log.read_text())
@@ -160,9 +168,13 @@ class Playbooks(unittest.TestCase):
         (app / "fail-db").touch()
         failed = self.run_play("update", success=False, check=False)
         self.assertIn("Apply pre-deployment", failed)
+        self.assertFalse((self.directory / "operation.lock").exists())
         self.assertIn("two_phase", json.loads(marker.read_text())["steps"])
         self.assertNotIn("restart", log.read_text())
         (app / "fail-db").unlink()
+        self.variables['mastodon_update_external_backup_id'] = 'fixture-b'
+        self.assertIn('differs from the saved plan', self.run_play("update", False))
+        self.variables['mastodon_update_external_backup_id'] = 'fixture-a'
         self.variables["mastodon_app_version"] = "v5.0.4"
         self.assertIn("finish the interrupted upgrade", self.run_play("update", success=False))
         self.variables.update(mastodon_app_version="v5.0.0", mastodon_healthcheck_http_url=url + "503")
@@ -181,7 +193,9 @@ class Playbooks(unittest.TestCase):
         self.assertEqual(offsets, sorted(offsets))
         self.assertFalse(marker.exists())
         self.assertEqual(env.read_text(), "LOCAL_DOMAIN=untouched.test\n")
+        del self.variables['mastodon_update_external_backup_id']
         self.assertIn("changed=0", self.run_play("update", check=False))
+        self.variables['mastodon_update_external_backup_id'] = 'fixture-b'
         self.assertEqual(log.read_text(), trace + "ruby --disable-gems -e print RUBY_VERSION normal\nnode --version normal\n")
 
         self.variables["mastodon_app_version"] = "v5.0.4"

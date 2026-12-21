@@ -22,6 +22,18 @@
       register: mastodon_initialize_env
       failed_when: not (mastodon_initialize_env.stat.isreg | default(false)) or mastodon_initialize_env.stat.size == 0
 
+    - name: Check available space for build
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: space
+        public: false
+      vars:
+        mastodon_space_min_mib: "{{ mastodon_build_min_free_mib | default(1) }}"
+        mastodon_space_paths:
+          - "{{ mastodon_app_path }}"
+      become: true
+      when: mastodon_initialize_action == 'activate'
+
     - name: Initialize or activate only outside check mode
       ansible.builtin.include_role:
         name: mastodon_app_packages

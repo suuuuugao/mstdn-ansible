@@ -2,6 +2,9 @@
 
 ## 未リリース
 
+- 更新には [バックアップ世代または確認済みの外部 ID](docs/upgrade.md#更新前の準備) が必要です。再開時も同じ指定を使います。
+- 構築と運用前の空き容量検査、更新・バックアップ・復元の [同時実行防止](roles/mastodon_operation/README.md) を追加しました。
+
 - 復元の対象を 1 台に限定し、サービス停止前に DB 接続と名前を照合します。稼働確認・退避・復元の [PostgreSQL 接続先](docs/operations.md#postgresql-の接続先) を明示できるようにしました。
 
 - Ubuntu 22.04 に加え 24.04 と 26.04 の専用 VM を識別し、[構築・更新・復元の結果と条件](docs/ubuntu-validation.md)を記録しました。

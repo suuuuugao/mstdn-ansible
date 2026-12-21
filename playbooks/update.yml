@@ -10,17 +10,29 @@
     mastodon_update_services: "{{ mastodon_app_services | default(['mastodon-web', 'mastodon-sidekiq', 'mastodon-streaming']) }}"
     mastodon_update_health: "{{ mastodon_healthcheck_http_url | default('http://127.0.0.1:' ~ (mastodon_app_web_port | default(3000)) ~ '/health') }}"
   tasks:
-    - name: Review release requirements and reject downgrades
-      ansible.builtin.import_tasks: tasks/release_plan.yml
+    - name: Exclude competing maintenance operations
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
 
-    - name: Look for an unfinished checkout or migration
-      ansible.builtin.stat:
-        path: "{{ mastodon_update_state }}"
-        get_checksum: false
-      become: true
-      become_user: "{{ mastodon_update_user }}"
-      register: mastodon_update_marker
+    - name: Run under the host lock
+      block:
+        - name: Review release requirements and reject downgrades
+          ansible.builtin.import_tasks: tasks/release_plan.yml
 
-    - name: Prepare and deploy a changed or unfinished release
-      ansible.builtin.include_tasks: tasks/update_release.yml
-      when: mastodon_plan_installed_tag != mastodon_app_version or mastodon_update_marker.stat.exists
+        - name: Look for an unfinished checkout or migration
+          ansible.builtin.stat:
+            path: "{{ mastodon_update_state }}"
+            get_checksum: false
+          become: true
+          become_user: "{{ mastodon_update_user }}"
+          register: mastodon_update_marker
+
+        - name: Prepare and deploy a changed or unfinished release
+          ansible.builtin.include_tasks: tasks/update_release.yml
+          when: mastodon_plan_installed_tag != mastodon_app_version or mastodon_update_marker.stat.exists
+      always:
+        - name: Finish the operation
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release

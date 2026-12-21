@@ -1,0 +1,7 @@
+---
+- name: Release the empty host lock after success or failure
+  ansible.builtin.command:
+    argv: [rmdir, --, "{{ mastodon_operation_lock_dir | default('/run/mstdn-ansible.lock') }}"]
+  become: true
+  when: not ansible_check_mode
+  changed_when: false
