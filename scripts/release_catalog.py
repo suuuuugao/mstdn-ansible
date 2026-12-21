@@ -19,7 +19,8 @@ def release_series(tags):
     return tuple(f"{major}.{minor}" for major, minor in sorted(versions))
 
 
-BRANCHES = release_series(json.loads((ROOT / "playbooks/vars/releases.json").read_text())["mastodon_releases"])
+def known_releases():
+    return json.loads((ROOT / "playbooks/vars/releases.json").read_text())["mastodon_releases"]
 
 
 def fetch(cache, path):
@@ -35,7 +36,7 @@ def fetch(cache, path):
 
 
 def catalog(cache, additional=()):
-    for series in release_series([*("v" + s + ".0" for s in BRANCHES), *additional]):
+    for series in release_series([*known_releases(), *additional]):
         changelog = fetch(cache, f"stable-{series}/CHANGELOG.md")
         sections = re.split(r"^## ", changelog, flags=re.M)
         entries = {}

@@ -52,7 +52,7 @@ class ReleaseTarget(unittest.TestCase):
         (tag / 'release.html').write_text('data-test-selector="body-content"\nRuby: 4.1\nNode: 24\n'
                                           'PostgreSQL: 16\nRedis: 7\nbundle install\n')
         first = '## [7.2.0] - 2030-01-01\n### Security\n'
-        with patch.object(catalog, 'BRANCHES', ()):
+        with patch.object(catalog, 'known_releases', return_value={}):
             changelog.write_text(first)
             rows = dict(catalog.catalog(self.root, additional=['v7.2.0']))
             self.assertEqual(rows['v7.2.0']['mentions'], ['bundle'])
@@ -61,6 +61,29 @@ class ReleaseTarget(unittest.TestCase):
                 changelog.write_text(text)
                 with self.assertRaises(ValueError):
                     dict(catalog.catalog(self.root, additional=['v7.2.0']))
+
+    def test_main_heading_expands_to_all_stable_patches_before_proposal(self):
+        (self.root / 'playbooks/vars').mkdir(parents=True)
+        (self.root / review.LEDGER).write_text('{"mastodon_releases": {}}')
+        (self.root / 'CHANGELOG.md').write_text('## 未リリース\n')
+        (self.root / 'main').mkdir()
+        (self.root / 'main/CHANGELOG.md').write_text('## [7.2.0] - 2030-01-01\n')
+        (self.root / 'stable-7.2').mkdir()
+        (self.root / 'stable-7.2/CHANGELOG.md').write_text(
+            ''.join(f'## [7.2.{n}] - 2030-01-0{n+1}\n' for n in range(2, -1, -1)))
+        for n in range(3):
+            path = self.root / f'v7.2.{n}'
+            path.mkdir()
+            (path / 'package.json').write_text('{"packageManager": "yarn@4.1.0"}')
+            (path / '.ruby-version').write_text('4.1.0')
+            (path / 'release.html').write_text('data-test-selector="body-content"\nRuby: 4.1\nNode: 24\n'
+                                               'PostgreSQL: 16\nRedis: 7\n')
+        with patch.object(catalog, 'ROOT', self.root), patch.object(review, 'ROOT', self.root), \
+                patch.object(catalog, 'urlopen', side_effect=AssertionError("Unexpected external request")):
+            changes = review.missing_releases(self.root)
+            files = review.propose(changes, self.root)
+        self.assertEqual(list(changes), ['v7.2.0', 'v7.2.1', 'v7.2.2'])
+        self.assertEqual(list(json.loads(files[review.LEDGER])['mastodon_releases']), list(changes))
 
     def test_prepare_local_files_once_and_protect_existing_changes(self):
         old = json.loads(target.LEDGER.read_text())['mastodon_releases']

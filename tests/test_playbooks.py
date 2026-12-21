@@ -113,9 +113,12 @@ class Playbooks(PlaybookCase):
         generator = runpy.run_path(str(ROOT / "scripts/release_catalog.py"))
         rows = json.loads((ROOT / "playbooks/vars/releases.json").read_text())["mastodon_releases"]
         self.assertEqual(generator["render"](rows), (ROOT / "docs/releases.md").read_text())
-        for series in generator["BRANCHES"]:
+        self.assertEqual(list(rows), sorted(rows, key=lambda tag: tuple(map(int, tag[1:].split(".")))))
+        series_list = generator["release_series"](rows)
+        self.assertTrue({"4.3", "4.4", "4.5", "4.6", "4.7", "5.0"}.issubset(series_list))
+        for series in series_list:
             patches = [int(tag.split(".")[-1]) for tag in rows if tag.startswith("v" + series + ".")]
-            self.assertEqual(patches, list(range(max(patches) + 1)))
+            self.assertEqual(patches, list(range(len(patches))))
         for tag, row in rows.items():
             with self.subTest(tag=tag):
                 self.assertRegex(row["ruby"], r"^\d+\.\d+\.\d+$")

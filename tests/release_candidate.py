@@ -43,7 +43,7 @@ class Candidate(test_playbooks.PlaybookCase):
 
     def test_upgrade_and_second_run(self):
         # A maintenance patch for an older line may be newer than this target.
-        ordered = list(self.rows)
+        ordered = sorted(self.rows, key=lambda tag: tuple(map(int, tag[1:].split("."))))
         sources = [tag for tag in ordered[:ordered.index(self.tag)]
                    if self.rows[tag]["date"] <= self.rows[self.tag]["date"]]
         self.assertTrue(sources, "A previous stable version is required to test an upgrade")
