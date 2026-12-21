@@ -95,6 +95,9 @@ if [[ -n $selected ]]; then
 fi
 stage=backup
 refuse backup --check -e mastodon_backup_min_free_mib=999999999
+refuse backup --check -e mastodon_backup_db_name=missing_db
+refuse backup -e mastodon_backup_db_name=missing_db
+test ! -d "$work/backups/test"
 test ! -e "$work/backups"
 play backup
 for artifact in "$work/backups/test/"{*,.env.production}; do

@@ -47,6 +47,27 @@
       - "{{ mastodon_backup_dir }}"
   become: true
 
+- name: Verify non-interactive backup database access before reserving a snapshot
+  ansible.builtin.command:
+    argv:
+      - psql
+      - -XAtw
+      - -h
+      - "{{ mastodon_backup_db_host }}"
+      - -p
+      - "{{ mastodon_backup_db_port | string }}"
+      - -d
+      - "{{ mastodon_backup_db_name }}"
+      - -c
+      - SELECT current_database()
+    chdir: /tmp
+  become: true
+  become_user: "{{ mastodon_backup_db_user }}"
+  register: mastodon_backup_connection
+  failed_when: mastodon_backup_connection.rc != 0 or mastodon_backup_connection.stdout != mastodon_backup_db_name
+  changed_when: false
+  check_mode: false
+
 - name: Create a private snapshot and publish checksums last
   become: true
   when: not ansible_check_mode

@@ -12,6 +12,8 @@ def available(path):
         try:
             info = os.statvfs(target)
             return target, info.f_bavail * info.f_frsize
+        except PermissionError as error:
+            raise PermissionError(f"Cannot inspect available storage at {target}") from error
         except FileNotFoundError:
             if target == target.parent or target.is_symlink():
                 raise

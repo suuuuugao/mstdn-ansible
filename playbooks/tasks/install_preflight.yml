@@ -41,6 +41,7 @@
   no_log: true
 
 - name: Check available space for build
+  become: true
   ansible.builtin.import_role:
     name: mastodon_operation
     tasks_from: space

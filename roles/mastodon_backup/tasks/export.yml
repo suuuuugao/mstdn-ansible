@@ -6,7 +6,13 @@
       {{ mastodon_export_public_key | quote }} {{ mastodon_export_recipient | quote }}
       {{ mastodon_export_destination | quote }} {{ mastodon_export_port | default(22) | quote }}
       {{ mastodon_export_directory | quote }} {{ mastodon_export_key | quote }}
-      {{ mastodon_export_known_hosts | quote }}
+      {{ mastodon_export_known_hosts | quote }} {{ mastodon_export_work_dir | default(mastodon_backup_dir) | quote }}
     executable: /usr/bin/python3
   become: true
   changed_when: true
+  register: mastodon_backup_export_result
+
+- name: Flag cleanup failures after the remote archive is published
+  ansible.builtin.debug:
+    msg: The archive is published. Check the private SFTP directory for an extra partial link.
+  when: "'published-with-partial' in mastodon_backup_export_result.stdout"
