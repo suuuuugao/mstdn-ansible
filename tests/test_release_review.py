@@ -95,6 +95,15 @@ class ReleaseReview(unittest.TestCase):
             self.run_review(True, True)
         self.publish.assert_not_called()
 
+    def test_an_open_pr_blocks_overlapping_draft_but_not_new_issue(self):
+        self.run_review(True, True)
+        self.items[-1].update(state="open", number=12)
+        self.missing["v5.0.1000"] = False
+        self.run_review(True, True)
+        self.assertEqual(len(self.items), 3)
+        self.assertIn("v5.0.1000", self.items[-1]["title"])
+        self.publish.assert_called_once()
+
     def test_one_issue_per_version(self):
         self.run_review(True, False)
         self.missing["v5.1.0"] = False
@@ -120,3 +129,19 @@ class Identity(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 review.check_ssh()
             ssh.assert_not_called()
+
+
+    def test_divergent_branch_is_not_replaced(self):
+        def fake_git(*args, **kw):
+            if args[0:2] == ("worktree", "add"):
+                directory = Path(args[-2])
+                directory.mkdir()
+                (directory / "CHANGELOG.md").write_text("original")
+            self.assertNotIn(args[0], ("push", "commit"))
+            return {"write-tree": "draft", "rev-parse": "main", "ls-remote": "sha ref"}.get(args[0], "")
+
+        previous = {"parents": [{"sha": "older-base"}], "commit": {"tree": {"sha": "draft"}}}
+        with patch.object(review, "git", side_effect=fake_git), patch.object(review, "check_ssh"), \
+                patch.object(review, "api", return_value=previous):
+            with self.assertRaisesRegex(RuntimeError, "feature/catalog-demo"):
+                review.publish("feature/catalog-demo", {"CHANGELOG.md": "proposal"}, "base")

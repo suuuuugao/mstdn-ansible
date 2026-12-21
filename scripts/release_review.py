@@ -99,7 +99,7 @@ def publish(branch, files, base):
                 previous = api("commits/" + remote.split()[0])
                 if (previous["commit"]["tree"]["sha"] != tree or previous["parents"][0]["sha"] != base
                         or (previous.get("author") or {}).get("login") != OWNER):
-                    raise RuntimeError("Refusing to replace a different review branch")
+                    raise RuntimeError(f"Review branch {branch} differs from current main or the proposal. Inspect it before retrying.")
                 return
             for field in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
                 if not git("var", field, cwd=path).startswith(IDENT + " "):
@@ -130,6 +130,11 @@ def review(cache, issues=False, draft=False):
     branch = "feature/catalog-" + digest
     marker = f"<!-- mastodon-catalog:{digest} -->"
     need_pr = draft and not any("pull_request" in item and marker in (item["body"] or "") for item in existing)
+    pending = [item for item in existing if "pull_request" in item and item["state"] == "open"
+               and "<!-- mastodon-catalog:" in (item["body"] or "")]
+    if need_pr and pending:
+        print(f"Resolve existing catalog PR #{pending[0]['number']} before opening another draft")
+        need_pr = False
     changes = propose(missing, cache) if need_pr else None
     if issues:
         for payload in notify:
