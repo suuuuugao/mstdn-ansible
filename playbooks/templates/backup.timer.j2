@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Mastodon backup for {{ mastodon_schedule_target }}
+
+[Timer]
+OnCalendar=*-*-* {{ mastodon_schedule_time }}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -102,6 +102,8 @@ ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
 
 ## バックアップと復元の事前確認
 
+[操作端末で定期バックアップを有効にする手順](docs/backup-operations.md)も用意しています。
+
 [バックアップの前提条件](roles/mastodon_backup/README.md)を確認します。DB とファイルの時点を揃える場合は、先に書き込みを止めてください。
 
 - `.env.production` は通常ファイル、`public/system` はディレクトリである必要があります。

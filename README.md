@@ -103,6 +103,8 @@ ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
 
 ## Back up and verify a snapshot
 
+[Configure optional daily backups on the Ansible controller](docs/backup-operations.md).
+
 Review the [backup prerequisites](roles/mastodon_backup/README.md). Pause writes first if the database and files must represent the same point in time.
 
 - The backup requires a regular `.env.production` file and a `public/system` directory.

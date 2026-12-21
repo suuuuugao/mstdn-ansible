@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up Mastodon on {{ mastodon_schedule_target }}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ mastodon_schedule_user }}
+WorkingDirectory={{ mastodon_schedule_checkout }}
+UMask=0077
+ExecStart={{ mastodon_schedule_checkout }}/scripts/run-scheduled-backup {{ mastodon_schedule_executable }} {{ mastodon_schedule_inventory }} {{ mastodon_schedule_target }}
