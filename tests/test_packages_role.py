@@ -44,6 +44,7 @@ esac
 set -eu
 if [ "$1" = --version ]; then echo "4.19.0"; exit; fi
 test "$*" = "install --immutable"
+echo "${TMPDIR:-}|${YARN_NETWORK_CONCURRENCY:-}|${YARN_TASK_POOL_CONCURRENCY:-}|${NODE_OPTIONS:-}" > yarn-env
 if [ -f reject-yarn ]; then echo "Yarn failed" >&2; exit 2; fi
 mkdir -p node_modules
 cp yarn.lock node_modules/.yarn-state.yml
@@ -93,6 +94,15 @@ echo "Done"
         for folder in (ruby_dir, node_dir):
             self.assertTrue(folder.is_dir())
             self.assertFalse((folder / "marker").exists())
+
+    def test_yarn_limits_are_optional(self):
+        args = ("--tags", "mastodon_packages_yarn_install")
+        self.run_role(*args)
+        env = self.app / "yarn-env"
+        self.assertNotIn("--max-old-space-size=512", env.read_text())
+        self.variables["mastodon_app_low_memory_yarn"] = True
+        self.assertIn("changed=0", self.run_role(*args))
+        self.assertEqual(env.read_text().strip(), "/var/tmp|4|1|--max-old-space-size=512")
 
     def test_errors_propagate_and_cleanup_rejects_a_redirected_vendor(self):
         (self.app / "reject-yarn").touch()

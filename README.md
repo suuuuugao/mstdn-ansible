@@ -36,7 +36,7 @@ Use an Ubuntu host with Python 3, systemd and an SSH account. Installation, upgr
 
 | Ubuntu | New 4.7.2 | New 5.0.4 | 4.7.2 → 4.7.10 | 4.7.10 → 5.0.4 | Restore | Reboot and repeat |
 |---|---|---|---|---|---|---|
-| [22.04](docs/final-check.md) | Lab | Untested | Lab | Conditional | Lab | Lab |
+| [22.04](docs/ubuntu-validation.md) | Lab | Conditional | Lab | Conditional | Lab | Lab and fresh 5.0.4 |
 | [24.04](docs/ubuntu-validation.md) | Conditional | Conditional | Conditional | Conditional | Conditional | Verified |
 | [26.04](docs/ubuntu-validation.md) | Conditional | Conditional | Conditional | Conditional | Conditional | Verified |
 
@@ -147,6 +147,8 @@ The update preserves `.env.production`, nginx configuration and systemd units. F
 System upgrades and removal of unused packages now require [explicit settings](roles/mastodon_sys_packages/README.md). Schedule OS security updates separately.
 
 ### Prepare settings and secrets
+
+On a 2 GiB host with a memory-backed `/tmp`, set `mastodon_app_low_memory_yarn: true` and `mastodon_app_bundle_jobs: 1` in the install settings. This moves Yarn temporary files to `/var/tmp` and limits concurrency and the Node.js heap during installation. Check [disk and build requirements](docs/ubuntu-validation.md).
 
 Copy the [sample settings](group_vars/all/main.yml). Edit `$site/install.yml` to select the domain, Mastodon, Ruby and Node.js versions, paths, database, Redis and SMTP settings. In the editor opened by `ansible-vault create`, enter `vault_postgresql_password` and the other secrets you need as YAML. See the [Vault variable map](docs/vault-usage.md).
 

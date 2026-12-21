@@ -36,7 +36,7 @@ Python 3 と systemd が動作する Ubuntu を使用します。SSH で接続�
 
 | Ubuntu | 新規 4.7.2 | 新規 5.0.4 | 4.7.2 → 4.7.10 | 4.7.10 → 5.0.4 | 復元 | 再起動と再実行 |
 |---|---|---|---|---|---|---|
-| [22.04](docs/final-check.md) | 専用 VM | 未検証 | 専用 VM | 条件付き | 専用 VM | 専用 VM |
+| [22.04](docs/ubuntu-validation.md) | 専用 VM | 条件付き | 専用 VM | 条件付き | 専用 VM | 専用 VM・新規 5.0.4 |
 | [24.04](docs/ubuntu-validation.md) | 条件付き | 条件付き | 条件付き | 条件付き | 条件付き | 確認済み |
 | [26.04](docs/ubuntu-validation.md) | 条件付き | 条件付き | 条件付き | 条件付き | 条件付き | 確認済み |
 
@@ -140,6 +140,8 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 既存の `.env.production`、nginx、systemd の設定を保持します。二段階移行が必要な版では、再起動後に HTTP と各サービスの稼働を確認してから事後移行を実行します。失敗時の自動ロールバックはありません。再試行の前に[中断時の手順と低メモリビルドの条件](docs/upgrade.md)を確認してください。
 
 ## 初回構築
+
+メモリ 2 GiB で `/tmp` が tmpfs の場合は、構築用の設定に `mastodon_app_low_memory_yarn: true` と `mastodon_app_bundle_jobs: 1` を指定します。Yarn の依存取得時だけ一時ファイルを `/var/tmp` に置き、並列度と Node.js のヒープを制限します。[検証時の条件](docs/ubuntu-validation.md)も確認してください。
 
 **既存のサーバーにこの手順を適用しないでください。** 必要なパッケージを導入し、既定で UID 2000 のアプリ用ユーザー、PostgreSQL 15、DB ユーザーを作成します。UID の空き、Redis、対象版に必要なメディア処理ツール、メール配送、DNS、TLS を事前に確認してください。
 

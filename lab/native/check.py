@@ -11,6 +11,10 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 VERSIONS = ("4.7.2", "4.7.10", "5.0.4")
+initial = os.environ.get('LAB_INITIAL_VERSION', '4.7.2')
+if initial not in ('4.7.2', '5.0.4'):
+    raise ValueError('Unknown initial release')
+VERSIONS = VERSIONS[VERSIONS.index(initial):]
 target = sys.argv[1]
 index = VERSIONS.index(target)
 home = Path.home()
