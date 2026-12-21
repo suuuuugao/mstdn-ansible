@@ -90,3 +90,26 @@ ansible-playbook -i "$inventory" playbooks/backup_export.yml --limit staging -e 
 隔離した端末で `umask 077` を設定し、`gpg --output snapshot.tar --decrypt <世代>.tar.gpg` で復号します。
 `tar -tf snapshot.tar` で 6 ファイルを確認し、新しい非公開ディレクトリに展開して
 `sha256sum -c SHA256SUMS` を実行します。平文の作業ファイルは復旧後に取り扱いを確認してください。
+
+## 定期復元ドリル
+
+[公開リポジトリの CI](../.github/workflows/ci.yml) は週次と変更時に合成データを使います。
+PostgreSQL 14・15・16 の退避と復元、破損拒否、DB 復元失敗を検査します。
+15 では保存した世代をさらに別の空 DB と別の一時ディレクトリに戻します。
+失敗時は `Restore rehearsal failed at` に続く段階名を確認します。
+CI には実際のバックアップや復号鍵をアップロードしないでください。
+
+信頼できる検証用世代を使う場合は、隔離された使い捨ての操作端末で、
+復号・展開して検査した 6 ファイルが入ったディレクトリを絶対パスで指定します。
+Ansible、Python、GNU tar、Docker と対象の PostgreSQL イメージが必要です。
+
+```bash
+PG_MAJOR=15 bash tests/restore-drill.sh --snapshot /srv/lab/recovered
+```
+
+DB は外部ネットワークを切った一時コンテナです。ファイルは端末の一時ディレクトリに展開します。
+環境ファイル、各アーカイブのファイル内容、検証用ユーザーの所有権、public スキーマのテーブルの存在を検査します。
+シンボリックリンクを含むアーカイブはこの検査の対象外です。
+通常の終了とエラー時は一時 DB とディレクトリを破棄し、指定した世代は変更しません。
+強制終了時は残留したコンテナと一時ファイルを確認してください。
+アプリの起動、投稿の照合、外部サービスは別の検証が必要です。

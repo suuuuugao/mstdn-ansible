@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# No host ports, bind mounts, SSH, sudo or application data.
+# Synthetic data by default. Use --snapshot only with a trusted lab backup on an isolated host.
 set -euo pipefail
+umask 077
+selected=
+if (( $# )); then
+  [[ $# == 2 && $1 == --snapshot && $2 == /* && -d $2 && ! -L $2 ]] || exit 2
+  selected=$2
+fi
 cd "$(dirname "$0")/.."
+stage=setup
 work=$(mktemp -d)
 db=
 second=
 cleanup() {
+  local status=$?
+  if (( status )); then echo "Restore rehearsal failed at $stage" >&2; fi
   if [[ -n "$second" ]]; then docker rm -fv "$second" >/dev/null; fi
   if [[ -n "$db" ]]; then docker rm -fv "$db" >/dev/null; fi
   rm -rf -- "$work"
@@ -20,7 +29,9 @@ sql() { docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -At "$@"; }
 sql -c 'CREATE DATABASE source_db'
 sql -c 'CREATE DATABASE restored_db'
 sql -d source_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (42)"
-sql -d restored_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (7)"
+if [[ -z $selected ]]; then
+  sql -d restored_db -c "CREATE TABLE probe(id integer primary key); INSERT INTO probe VALUES (7)"
+fi
 for tool in pg_dump pg_restore psql; do
   printf '#!/bin/sh\nexec docker exec -i %s %s -U postgres "$@"\n' "$db" "$tool" > "$work/$tool"
   chmod 700 "$work/$tool"
@@ -62,6 +73,27 @@ refuse() {
   test ! -e "$work/operation.lock"
   grep -Eq 'failed=1' "$work/failure.log" || { cat "$work/failure.log"; exit 1; }
 }
+if [[ -n $selected ]]; then
+  stage=snapshot
+  mkdir -m 700 "$work/backups" "$work/backups/test"
+  for name in database.dump .env.production public_system.tar.gz nginx_sites_available.tar.gz systemd_units.tar.gz SHA256SUMS; do
+    [[ -f $selected/$name && ! -L $selected/$name ]]
+    install -m 0600 -- "$selected/$name" "$work/backups/test/$name"
+  done
+  stage=preflight
+  play restore --check >"$work/restore.log" 2>&1
+  stage=restore
+  play restore -e mastodon_restore_confirm=true >"$work/restore.log" 2>&1
+  stage=verification
+  cmp "$work/backups/test/.env.production" "$work/dst/app/.env.production"
+  [[ $(stat -c '%a:%u:%g' "$work/dst/app/.env.production") == "600:$(id -u):$(id -g)" ]]
+  python3 tests/check_drill_files.py "$work/backups/test" "$work/dst"
+  tables=$(sql -d restored_db -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")
+  [[ $tables =~ ^[1-9][0-9]*$ ]]
+  echo "Snapshot rehearsal passed on PostgreSQL ${PG_MAJOR:-16} ($tables public tables)"
+  exit 0
+fi
+stage=backup
 refuse backup --check -e mastodon_backup_min_free_mib=999999999
 test ! -e "$work/backups"
 play backup
@@ -69,6 +101,7 @@ for artifact in "$work/backups/test/"{*,.env.production}; do
   [[ "$(stat -c %a "$artifact")" == 600 ]]
 done
 refuse backup
+stage=preflight
 refuse restore
 refuse restore --check -e mastodon_restore_min_free_mib=999999999
 grep -q "MiB required" "$work/failure.log"
@@ -81,6 +114,7 @@ play restore --check
 [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 7 ]]
 confirm=mastodon_restore_confirm=true
 refuse restore -e "$confirm" -e mastodon_restore_backup_timestamp=../test
+stage=corruption
 snapshot="$work/backups/test"
 cp "$snapshot/public_system.tar.gz" "$work/good"
 echo corrupt >> "$snapshot/public_system.tar.gz"
@@ -88,6 +122,7 @@ refuse restore -e "$confirm"
 [[ $(sql -d restored_db -c 'SELECT * FROM probe') == 7 ]]
 [[ ! -f "$work/dst/app/.env.production" ]]
 cp "$work/good" "$snapshot/public_system.tar.gz"
+stage=database
 sql -d restored_db -c 'CREATE VIEW dependent AS SELECT * FROM probe'
 refuse restore -e "$confirm"
 grep -q 'pg_restore: error:' "$work/failure.log"
@@ -100,6 +135,7 @@ play restore -e "$confirm"
 diff -r "$work/src" "$work/dst"
 echo 'Restore drill passed'
 
+stage=allowlist
 # A second generation with an explicit allowlist must exclude unrelated sites/units.
 echo custom-unit >"$work/src/units/social.service"
 echo custom-site >"$work/src/nginx/social.conf"
@@ -119,6 +155,7 @@ test ! -e "$work/dst/nginx/site"
 echo 'Selected files restored'
 
 
+stage=extensions
 # Preserve the existing extension and its administrator's comment only on explicit request.
 preserve=mastodon_restore_preserve_pg_stat_statements=true
 refuse restore --check -e "$preserve"
@@ -149,6 +186,11 @@ play restore -e "$confirm" -e "$preserve" -e "$ext"
 [[ $(sql -d restored_db -c "SELECT obj_description(oid,'pg_extension') FROM pg_extension WHERE extname='pg_stat_statements'") == keep-me ]]
 echo 'Administrator-managed extension preserved'
 
+if [[ ${PG_MAJOR:-16} == 15 && ${DRILL_REPEAT:-0} == 1 ]]; then
+  stage=rehearsal
+  bash tests/restore-drill.sh --snapshot "$snapshot"
+fi
+stage=ports
 # Two isolated clusters share only the loopback of the networkless test container.
 if [[ ${PG_MAJOR:-16} == 16 ]]; then
   second=$(docker run --rm -d --network "container:$db" -e POSTGRES_HOST_AUTH_METHOD=trust \

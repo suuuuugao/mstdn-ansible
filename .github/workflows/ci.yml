@@ -45,7 +45,7 @@ jobs:
       - name: Exercise backup and recovery without a network
         run: |
           PG_MAJOR=14 bash tests/restore-drill.sh
-          PG_MAJOR=15 bash tests/restore-drill.sh
+          DRILL_REPEAT=1 PG_MAJOR=15 bash tests/restore-drill.sh
           PG_MAJOR=16 bash tests/restore-drill.sh
       - name: Check for releases outside the catalog
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
