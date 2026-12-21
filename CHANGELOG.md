@@ -2,6 +2,18 @@
 
 ## 未リリース
 
+- [v1.0.0 のリリースノート案](docs/v1.0.0-candidate.md)に移行手順と試験範囲をまとめました。
+- [未収録リリースの確認と下書き PR の作成](docs/release-review.md)、
+  [リソースと Sidekiq の監視・通知](docs/monitoring.md)を追加しました。
+- [ランタイムの切り替えと切り戻し](docs/runtime-upgrade.md)の実測を記録しました。
+- [Ansible 自体の版と互換性、正式リリースの判断基準](docs/releasing.md)を定義しました。
+- 5.0.4 の [空の VM からの通常構築](docs/ubuntu-validation.md)を 3 世代で検証しました。
+  Yarn の低メモリ設定は任意です。検証用 FFmpeg のリンクを修正し、合成動画を確認しました。
+- [TLS 更新時の検査と復旧](docs/tls.md)、[隔離 SMTP と連合試験](docs/federation-lab.md)を追加しました。
+- [PostgreSQL 16・18 の検証](docs/postgresql-upgrade.md)と [Ubuntu 更新後の修復](docs/ubuntu-upgrade.md)、
+  [更新計画での依存バージョン照合](docs/upgrade.md)を追加しました。
+- [Redis の復旧](docs/redis-recovery.md)、[空のホストへの復元と切り戻し条件](docs/disaster-recovery.md)を検証しました。
+
 - 操作端末の定期バックアップ、保存世代の確認と整理、暗号化した SFTP 保管、別 DB での[復元ドリル](docs/backup-operations.md)を追加しました。
 
 - 更新には [バックアップ世代または確認済みの外部 ID](docs/upgrade.md#更新前の準備) が必要です。再開時も同じ指定を使います。
