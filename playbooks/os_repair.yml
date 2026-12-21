@@ -1,0 +1,54 @@
+---
+- name: Diagnose a completed Ubuntu upgrade and optionally repair managed dependencies
+  hosts: all
+  become: true
+  vars:
+    mastodon_repair_parts: []
+    mastodon_repair_vips_config: /etc/ld.so.conf.d/mastodon-lab.conf
+    mastodon_repair_vips_dir: /opt/native/lib
+    mastodon_repair_inspect: >-
+      files/inspect_upgrade.py {{ ansible_facts.distribution_release | quote }}
+      {{ mastodon_repair_vips_config | quote }} {{ mastodon_repair_vips_dir | quote }}
+  tasks:
+    - name: Limit inspection to one supported upgraded Ubuntu guest
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_release in ['noble', 'resolute']
+          - mastodon_repair_parts is sequence and mastodon_repair_parts is not string and mastodon_repair_parts is not mapping
+          - mastodon_repair_parts | difference(['pgdg', 'vips']) | length == 0
+          - mastodon_repair_vips_config is match('^/etc/ld[.]so[.]conf[.]d/[A-Za-z0-9_-]+[.]conf$')
+          - mastodon_repair_vips_dir is match('^/opt/([a-zA-Z0-9_-]+/)+lib$')
+
+    - name: Exclude simultaneous maintenance
+      ansible.builtin.import_role:
+        name: mastodon_operation
+        tasks_from: acquire
+      when: mastodon_repair_parts | length > 0
+
+    - name: Check the requested repair scope
+      block:
+        - name: Read the PGDG suite and libvips dependencies
+          ansible.builtin.script:
+            cmd: "{{ mastodon_repair_inspect }}"
+            executable: /usr/bin/python3
+          check_mode: false
+          changed_when: false
+          register: mastodon_repair_before
+
+        - name: Show the current package and library state
+          ansible.builtin.debug:
+            msg: "{{ mastodon_repair_before.stdout | from_json }}"
+
+        - name: Apply only explicitly requested repairs
+          ansible.builtin.include_tasks: tasks/repair_dependencies.yml
+          when: mastodon_repair_parts | length > 0
+          vars:
+            mastodon_repair_status: "{{ mastodon_repair_before.stdout | from_json }}"
+      always:
+        - name: Finish the selected repair
+          ansible.builtin.import_role:
+            name: mastodon_operation
+            tasks_from: release
+          when: mastodon_repair_parts | length > 0

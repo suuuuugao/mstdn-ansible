@@ -1,0 +1,78 @@
+---
+- name: Require the intended OS, stopped service list and managed files
+  ansible.builtin.assert:
+    that:
+      - mastodon_repair_confirm == ansible_facts.distribution_release
+      - mastodon_app_services is sequence and mastodon_app_services is not string and mastodon_app_services | length > 0
+      - "'pgdg' not in mastodon_repair_parts or mastodon_repair_status.pgdg in ['current', 'stale']"
+      - "'vips' not in mastodon_repair_parts or mastodon_repair_status.vips in ['dedicated', 'absent', 'retired']"
+
+- name: Require each writer to be installed and stopped
+  ansible.builtin.command:
+    argv: [systemctl, show, "--property=LoadState,ActiveState", --, "{{ item }}"]
+  loop: "{{ mastodon_app_services }}"
+  register: mastodon_repair_unit
+  check_mode: false
+  changed_when: false
+  failed_when: >-
+    mastodon_repair_unit.rc != 0 or 'LoadState=loaded' not in mastodon_repair_unit.stdout_lines
+    or 'ActiveState=inactive' not in mastodon_repair_unit.stdout_lines
+
+- name: Require a single matching existing PostgreSQL cluster
+  ansible.builtin.import_role:
+    name: mastodon_db_packages
+    tasks_from: cluster
+    public: false
+  when: "'pgdg' in mastodon_repair_parts"
+
+- name: Refresh only the managed PostgreSQL repository after an OS change
+  ansible.builtin.import_role:
+    name: mastodon_db_packages
+    tasks_from: repository
+    public: false
+  when:
+    - "'pgdg' in mastodon_repair_parts"
+    - mastodon_repair_status.pgdg == 'stale'
+    - not ansible_check_mode
+
+- name: Ensure Ubuntu provides libvips before retiring a broken search path
+  ansible.builtin.apt:
+    name: libvips42t64
+    state: present
+    fail_on_autoremove: true
+    install_recommends: false
+  when: "'vips' in mastodon_repair_parts"
+
+- name: Retire only the selected dedicated libvips search path
+  ansible.builtin.command:
+    argv: [mv, --no-clobber, --, "{{ mastodon_repair_vips_config }}", "{{ mastodon_repair_vips_config }}.mstdn-disabled"]
+    creates: "{{ mastodon_repair_vips_config }}.mstdn-disabled"
+  when:
+    - "'vips' in mastodon_repair_parts"
+    - mastodon_repair_status.vips == 'dedicated'
+    - not mastodon_repair_status.vips_loadable
+    - mastodon_repair_status.vips_path == mastodon_repair_vips_dir ~ '/libvips.so.42'
+  register: mastodon_repair_retired
+
+- name: Rebuild the library cache after a search path change
+  ansible.builtin.command: /sbin/ldconfig
+  changed_when: true
+  when:
+    - mastodon_repair_retired.changed or (mastodon_repair_status.vips == 'retired' and not mastodon_repair_status.vips_loadable)
+    - "'vips' in mastodon_repair_parts"
+    - not ansible_check_mode
+
+- name: Recheck the existing configuration after repair
+  ansible.builtin.script:
+    cmd: "{{ mastodon_repair_inspect }}"
+    executable: /usr/bin/python3
+  register: mastodon_repair_after
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Require a successful result for the requested repairs
+  ansible.builtin.assert:
+    that:
+      - "'pgdg' not in mastodon_repair_parts or (mastodon_repair_after.stdout | from_json).pgdg == 'current'"
+      - "'vips' not in mastodon_repair_parts or (mastodon_repair_after.stdout | from_json).vips_loadable"
+  when: not ansible_check_mode
