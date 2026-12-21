@@ -38,6 +38,8 @@
       ansible.builtin.script:
         cmd: "files/monitor_resources.py {{ mastodon_monitor_input | to_json | quote }}"
         executable: /usr/bin/python3
+      become: "{{ mastodon_monitor_become | default(true) | bool }}"
+      become_user: "{{ mastodon_app_user_name | default('mastodon') }}"
       environment:
         REDISCLI_AUTH: "{{ mastodon_redis_password | default('') }}"
       check_mode: false

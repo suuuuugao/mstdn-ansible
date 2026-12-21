@@ -7,6 +7,13 @@
 ansible-playbook -i "$inventory" playbooks/monitor.yml --limit staging --check
 ```
 
+測定タスクは既定で `mastodon_app_user_name`（未指定時は `mastodon`）に
+実行ユーザーを切り替えます。これにより、ホームが 0750 の場合もその配下の
+ディスクを測定できます。接続ユーザーにはこのユーザーへの sudo 権限が必要です。
+接続ユーザー自身でディレクトリにアクセスでき、Redis も照会できる場合は
+`-e mastodon_monitor_become=false` を付けると、切り替えずに測定します。
+通知はどちらの場合も制御ホストの実行ユーザーから送ります。
+
 | 指標 | 設定 | 初期値 |
 |---|---|---|
 | CPU 使用率 | mastodon_monitor_cpu_pct | 90 % |

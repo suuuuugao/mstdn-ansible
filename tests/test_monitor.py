@@ -120,12 +120,24 @@ class Notifications(unittest.TestCase):
 
 
 class MonitorPlay(unittest.TestCase):
+    def test_unavailable_directory_is_not_a_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([
+                "ansible-playbook", "-i", "one,", "-c", "local", "playbooks/monitor.yml", "--check",
+                "-e", "mastodon_monitor_become=false", "-e", f"mastodon_monitor_directory={tmp}/missing",
+                "-e", "mastodon_monitor_redis_bin=/bin/true",
+            ], capture_output=True, text=True, timeout=35, cwd=Path(__file__).resolve().parents[1])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertRegex(result.stdout, r'"disk_pct":\s*\{[^}]*"status": "unknown"')
+            self.assertNotIn('collection.unknown', result.stdout)
+
     def test_preflight_and_string_threshold(self):
         with tempfile.TemporaryDirectory() as tmp:
             client = Path(tmp) / "redis"
             client.write_text("#!/bin/sh\nexit 0\n")
             client.chmod(0o700)
             args = ["ansible-playbook", "-c", "local", "playbooks/monitor.yml", "--check",
+                    "-e", "mastodon_monitor_become=false",
                     "-e", f"mastodon_monitor_directory={tmp}", "-e", f"mastodon_monitor_redis_bin={client}"]
             for hosts, variables, expected in (
                 ("one,", ["-e", "mastodon_monitor_cpu_pct=90"], "sidekiq_seconds"),
