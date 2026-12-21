@@ -6,7 +6,7 @@ name: Ansible validation
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '37 3 * * 1'
+    - cron: '37 3 * * *'
 
 permissions:
   contents: read
@@ -16,37 +16,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: YAML, Ansible and playbook syntax
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: lint
+  tests:
+    name: Unit tests and repeated execution
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: tests
+  release:
+    name: Selected Mastodon release
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: release
+  pg14:
+    name: Restore on PostgreSQL 14
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: pg14
+  pg15:
+    name: Restore twice on PostgreSQL 15
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: pg15
+  pg16:
+    name: Restore on PostgreSQL 16
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: pg16
+
   verify:
-    if: github.event.repository.private == false
+    if: always() && github.event.repository.private == false
+    needs: [lint, tests, release, pg14, pg15, pg16]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Install Ansible in a temporary environment
+      - name: Summarize all required stages and reject incomplete runs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -r requirements-ci.txt
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - name: Install the PostgreSQL collection
-        run: ansible-galaxy collection install -r requirements.yml
-      - name: Lint YAML
-        run: yamllint --strict .
-      - name: Lint Ansible
-        run: ansible-lint --offline
-      - name: Check playbook syntax
-        run: |
-          for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/test.yml; do
-            ansible-playbook -i localhost, "$play" --syntax-check
-          done
-      - name: Run isolated tests including repeated role execution
-        run: python3 -B -m unittest discover -s tests -v
-      - name: Exercise backup and recovery without a network
-        run: |
-          PG_MAJOR=14 bash tests/restore-drill.sh
-          DRILL_REPEAT=1 PG_MAJOR=15 bash tests/restore-drill.sh
-          PG_MAJOR=16 bash tests/restore-drill.sh
-      - name: Check for releases outside the catalog
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: python3 scripts/check_releases.py
+          python3 - <<'PY'
+          import json, os
+          results = json.loads(os.environ['RESULTS'])
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print('## Ansible validation\n\n| Stage | Result | Run locally |\n|---|---|---|', file=report)
+              for stage, info in results.items():
+                  print(f'| {stage} | {info["result"]} | `scripts/ci {stage}` |', file=report)
+          if not results or any(info['result'] != 'success' for info in results.values()):
+              raise SystemExit('Some required checks failed, were skipped or were cancelled.')
+          PY

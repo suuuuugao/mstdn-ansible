@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-class Playbooks(unittest.TestCase):
+class PlaybookCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -50,6 +50,65 @@ class Playbooks(unittest.TestCase):
             self.assertIn("changed=0", result.stdout)
         return result.stdout
 
+    def mock_services(self):
+        for name, body in {"systemctl": "echo active", "pg_isready": "exit 0",
+                           "psql": "echo 1", "redis-cli": "echo PONG"}.items():
+            exe = self.directory / name
+            exe.write_text("#!/bin/sh\n" + body + "\n")
+            exe.chmod(0o700)
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/"
+        self.variables.update(mastodon_healthcheck_http_url=url + "200",
+                              mastodon_healthcheck_extra_urls=[url + "204"],
+                              mastodon_healthcheck_strict=True)
+        return url
+
+    def prepare_upgrade(self, versions, ruby, node):
+        origin, app = self.directory / "origin", self.directory / "live"
+        origin.mkdir()
+
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=fixture", "-c", "user.email=fixture@localhost.invalid",
+                            "-c", "commit.gpgsign=false", *args], cwd=origin, check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        git("init", "-q", "-b", "main")
+        source = origin / "lib/mastodon/version.rb"
+        source.parent.mkdir(parents=True)
+        for version in versions:
+            source.write_text("".join(f"    def {k}\n      {v}\n    end\n"
+                                      for k, v in zip(("major", "minor", "patch"), version.split("."))))
+            git("add", ".")
+            git("commit", "-qm", version)
+            git("tag", "v" + version)
+        git("clone", "-qb", "v" + versions[0], str(origin), str(app))
+        env = app / ".env.production"
+        env.write_text("LOCAL_DOMAIN=untouched.test\n")
+        log = self.directory / "trace"
+
+        def simulate(name, body):
+            exe = self.directory / name
+            exe.parent.mkdir(parents=True, exist_ok=True)
+            exe.write_text(f'#!/bin/sh\necho "${{0##*/}} $* ${{SKIP_POST_DEPLOYMENT_MIGRATIONS:-normal}}" >> "{log}"\n{body}\n')
+            exe.chmod(0o700)
+
+        simulate("systemctl", 'if [ "$1" = show ]; then echo loaded; fi')
+        simulate(f"ruby/versions/{ruby}/bin/ruby", f"echo {ruby}")
+        simulate("node", f"echo v{node}")
+        simulate("ruby/shims/bundle", 'if [ "$3" = db:migrate ] && [ -f fail-db ]; then exit 2; fi')
+        simulate("yarn", 'if [ "$1" = install ]; then mkdir -p node_modules; touch node_modules/.yarn-state.yml; fi')
+        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v" + versions[1],
+                              mastodon_app_user_name=pwd.getpwuid(os.getuid()).pw_name,
+                              mastodon_app_repository=str(origin), mastodon_app_services=["drill-web", "drill-worker"],
+                              mastodon_app_rbenv_root=str(self.directory / "ruby"), mastodon_update_health_retries=0,
+                              mastodon_app_yarn_bin=str(self.directory / "yarn"))
+        return simulate
+
+
+class Playbooks(PlaybookCase):
     def test_catalog(self):
         generator = runpy.run_path(str(ROOT / "scripts/release_catalog.py"))
         rows = json.loads((ROOT / "playbooks/vars/releases.json").read_text())["mastodon_releases"]
@@ -94,63 +153,14 @@ class Playbooks(unittest.TestCase):
         self.variables["mastodon_app_version"] = "v99.0.0"
         self.assertIn("docs/releases.md", self.run_play("plan", False))
 
-    def mock_services(self):
-        for name, body in {"systemctl": "echo active", "pg_isready": "exit 0",
-                           "psql": "echo 1", "redis-cli": "echo PONG"}.items():
-            exe = self.directory / name
-            exe.write_text("#!/bin/sh\n" + body + "\n")
-            exe.chmod(0o700)
-        server = HTTPServer(("127.0.0.1", 0), Handler)
-        self.addCleanup(server.server_close)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.shutdown)
-        url = f"http://127.0.0.1:{server.server_port}/"
-        self.variables.update(mastodon_healthcheck_http_url=url + "200",
-                              mastodon_healthcheck_extra_urls=[url + "204"],
-                              mastodon_healthcheck_strict=True)
-        return url
-
     def test_update_retry_and_convergence(self):
         url = self.mock_services()
-        origin, app = self.directory / "origin", self.directory / "live"
-        origin.mkdir()
-
-        def git(*args):
-            subprocess.run(["git", "-c", "user.name=fixture", "-c", "user.email=fixture@localhost.invalid",
-                            "-c", "commit.gpgsign=false", *args], cwd=origin, check=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-
-        git("init", "-q", "-b", "main")
-        source = origin / "lib/mastodon/version.rb"
-        source.parent.mkdir(parents=True)
-        for version in ("4.7.10", "5.0.0", "5.0.4"):
-            source.write_text("".join(f"    def {k}\n      {v}\n    end\n"
-                                      for k, v in zip(("major", "minor", "patch"), version.split("."))))
-            git("add", ".")
-            git("commit", "-qm", version)
-            git("tag", "v" + version)
-        git("clone", "-qb", "v4.7.10", str(origin), str(app))
-        env = app / ".env.production"
-        env.write_text("LOCAL_DOMAIN=untouched.test\n")
-        log = self.directory / "trace"
+        simulate = self.prepare_upgrade(("4.7.10", "5.0.0", "5.0.4"), "4.0.10", "22.1.0")
+        app = self.directory / "live"
+        source = app / "lib/mastodon/version.rb"
         marker = app / ".git/mastodon-update.json"
-
-        def simulate(name, body):
-            exe = self.directory / name
-            exe.parent.mkdir(parents=True, exist_ok=True)
-            exe.write_text(f'#!/bin/sh\necho "${{0##*/}} $* ${{SKIP_POST_DEPLOYMENT_MIGRATIONS:-normal}}" >> "{log}"\n{body}\n')
-            exe.chmod(0o700)
-
-        simulate("systemctl", 'if [ "$1" = show ]; then echo loaded; fi')
-        simulate("ruby/versions/4.0.10/bin/ruby", "echo 4.0.10")
-        simulate("node", "echo v22.1.0")
-        simulate("ruby/shims/bundle", 'if [ "$3" = db:migrate ] && [ -f fail-db ]; then exit 2; fi')
-        simulate("yarn", 'if [ "$1" = install ]; then mkdir -p node_modules; touch node_modules/.yarn-state.yml; fi')
-        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v5.0.0",
-                              mastodon_app_user_name=pwd.getpwuid(os.getuid()).pw_name,
-                              mastodon_app_repository=str(origin), mastodon_app_services=["drill-web", "drill-worker"],
-                              mastodon_app_rbenv_root=str(self.directory / "ruby"), mastodon_update_health_retries=0,
-                              mastodon_app_yarn_bin=str(self.directory / "yarn"))
+        log = self.directory / "trace"
+        env = app / ".env.production"
         self.assertIn("Check the target Ruby", self.run_play("update", success=False, check=False))
         self.assertFalse(marker.exists())
         simulate("node", "echo v24.1.0")
@@ -227,7 +237,7 @@ class Playbooks(unittest.TestCase):
         simulate("node/bin/nodenv")
         simulate("ruby/versions/4.0.10/bin/bundle")
         simulate("node/versions/24.1.0/bin/corepack")
-        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v5.0.0",
+        self.variables.update(mastodon_app_path=str(app), mastodon_app_version="v" + versions[1],
                               mastodon_staging_approved_tag="v5.0.0", mastodon_node_version="22.1.0",
                               mastodon_staging_services=["mstdn-drill-only.service"],
                               mastodon_staging_migration="two_phase",
