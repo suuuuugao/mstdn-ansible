@@ -15,7 +15,17 @@ apt-get install -o Acquire::Retries=3 --no-install-recommends -y "${packages[@]}
 systemctl disable --now redis-server
 install -d /opt/ffmpeg-static /opt/native /build
 tar --no-same-owner -xf ffmpeg.tar.xz -C /opt/ffmpeg-static --strip-components=1
-for exe in ffmpeg ffprobe; do ln -s "/opt/ffmpeg-static/bin/$exe" "/usr/local/bin/$exe"; done
+for exe in ffmpeg ffprobe; do
+  test -x "/opt/ffmpeg-static/$exe"
+  ln -s "/opt/ffmpeg-static/$exe" "/usr/local/bin/$exe"
+done
+(
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/clip.mp4"; rmdir "$tmp"' EXIT
+  /usr/local/bin/ffmpeg -loglevel error -f lavfi -i color=s=64x48:d=1 -c:v mpeg4 "$tmp/clip.mp4"
+  /usr/local/bin/ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height \
+    -of csv=p=0 "$tmp/clip.mp4" | grep -Fx 'mpeg4,64,48'
+)
 cd /build
 tar --no-same-owner -xf /inputs/redis.tar.gz
 make -C redis-7.4.2 -j2 OPTIMIZATION=-O2 MALLOC=libc PREFIX=/opt/native install
