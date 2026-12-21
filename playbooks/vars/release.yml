@@ -1,0 +1,5 @@
+---
+# Reviewed target for release checks. Pass explicitly with -e @playbooks/vars/release.yml.
+mastodon_app_version: "v5.0.4"
+mastodon_ruby_version: "4.0.10"
+mastodon_node_version: "24.22.2"

@@ -41,6 +41,26 @@ class Convergence(unittest.TestCase):
         self.assertEqual(steps[-1]['if'], 'always()')
         self.assertIn('scripts/converge_job.py', WORKFLOW.read_text())
 
+    def test_runner_uses_the_venv_without_prior_activation(self):
+        steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
+        script = next(step['run'] for step in steps if 'scripts/converge_job.py' in step.get('run', ''))
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(HOME=tmp, PATH='/usr/bin:/bin', GITHUB_WORKSPACE=tmp)
+            result = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Missing ansible-playbook', result.stderr)
+            binary = Path(tmp) / '.local/ansible-venv/bin'
+            binary.mkdir(parents=True)
+            for name, code in [('python', 'exec ansible-playbook'), ('ansible-playbook', 'echo selected-venv')]:
+                exe = binary / name
+                exe.write_text('#!/bin/sh\n' + code + '\n')
+                exe.chmod(0o700)
+            # Render the one Gitea expression in the invocation with a test hostname.
+            script = script.replace('${{ steps.vars.outputs.name }}', 'mstdn-ci-2204-123-1')
+            result = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'selected-venv')
+
     def test_no_inventory_for_empty_secret(self):
         import runpy
         import sys
@@ -72,9 +92,12 @@ test "$(stat -c %a "$3")" = 600
 test "$(stat -c %a "$7")" = 600
 test "$(cat "$7")" = "private-$5"
 grep -q "private-$5" "$3"
-grep -q 'mastodon_app_version: v4.7.2' "$3"
-grep -q 'mastodon_ruby_version: 4.0.6' "$3"
-grep -q 'mastodon_node_version: 24.22.2' "$3"
+python3 - "$3" <<'PYTHON'
+import pathlib, sys, yaml
+target = yaml.safe_load(pathlib.Path("playbooks/vars/release.yml").read_text())
+actual = next(iter(yaml.safe_load(pathlib.Path(sys.argv[1]).read_text())["all"]["hosts"].values()))
+assert all(actual[k] == v for k, v in target.items())
+PYTHON
 echo "$3" >> "$TMPDIR/paths"
 echo "private-$5"
 sleep 0.1

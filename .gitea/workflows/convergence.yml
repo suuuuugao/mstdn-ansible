@@ -61,7 +61,13 @@ jobs:
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
-          ~/.local/ansible-venv/bin/python scripts/converge_job.py "${{ steps.vars.outputs.name }}"
+          bin="$HOME/.local/ansible-venv/bin"
+          if [[ ! -x "$bin/ansible-playbook" ]]; then
+            echo "Missing ansible-playbook in the runner virtual environment" >&2
+            exit 1
+          fi
+          export PATH="$bin:$PATH"
+          "$bin/python" scripts/converge_job.py "${{ steps.vars.outputs.name }}"
 
       - name: Cleanup (always)
         if: always()
