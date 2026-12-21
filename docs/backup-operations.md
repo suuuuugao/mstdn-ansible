@@ -58,3 +58,35 @@ ansible-playbook -i "$inventory" playbooks/backup_retention.yml --limit staging 
 SHA256SUMS の一致を確認し、リンク、余分なファイル、破損した世代、独自名の世代は残します。
 更新中断の記録がある場合は処理を中止します。アプリの配置が異なる場合は
 `mastodon_app_path` を合わせてください。検査は保存済みデータを読み取るため、所要時間は容量に依存します。
+
+## 別ホストに暗号化して保管する
+
+1. 復旧担当の端末で GnuPG の復号鍵を管理し、対象サーバーには公開鍵だけを配置します。別経路で確認した公開鍵の完全なフィンガープリントを指定します。
+2. 保管先には専用の SFTP アカウントと、読み書きとハードリンクに対応した非公開のディレクトリを用意します。SSH の秘密鍵と確認済みの known_hosts は送信側の root だけが変更できるようにします。
+3. 次の例の値を実環境に合わせます。鍵ファイルのパスはすべて管理対象サーバー上の値です。保管先はインスタンスごとに分けてください。
+
+```yaml
+mastodon_export_generation: "20261201T033000"
+mastodon_export_public_key: /etc/mstdn-backup/recipient.gpg
+mastodon_export_recipient: "REPLACE_WITH_40_HEX_FINGERPRINT"
+mastodon_export_destination: archive@backup.example.test
+mastodon_export_port: 22
+mastodon_export_directory: /archives/staging
+mastodon_export_key: /etc/mstdn-backup/id_export
+mastodon_export_known_hosts: /etc/mstdn-backup/known_hosts
+```
+
+```bash
+ansible-playbook -i "$inventory" playbooks/backup_export.yml --limit staging -e @export.yml --check
+ansible-playbook -i "$inventory" playbooks/backup_export.yml --limit staging -e @export.yml
+```
+
+検査時は入力とローカル世代を確認します。実行時に tar を GnuPG に渡し、暗号化したファイルを転送します。
+再取得してバイト列が一致してから `<世代>.tar.gpg` で公開します。既存名への上書きは拒否します。
+一時領域には暗号化後の約 2 倍の空きが必要です。通信断で保管先に残った `.partial` ファイルは状況を確認して片付けます。
+送信元の世代は削除しません。転送と世代削除は定期バックアップとは独立しています。
+
+復旧時は信頼できる保管元からファイルを取得します。暗号化だけでは送信者の真正性は確認できません。
+隔離した端末で `umask 077` を設定し、`gpg --output snapshot.tar --decrypt <世代>.tar.gpg` で復号します。
+`tar -tf snapshot.tar` で 6 ファイルを確認し、新しい非公開ディレクトリに展開して
+`sha256sum -c SHA256SUMS` を実行します。平文の作業ファイルは復旧後に取り扱いを確認してください。
