@@ -9,6 +9,18 @@ target=${3:?inventory hostname}
 export ANSIBLE_NOCOLOR=1 ANSIBLE_STDOUT_CALLBACK=default
 "$play" -i "$inventory" playbooks/backup.yml --limit "$target" -e "mastodon_scheduled_hostname=$target" 2>&1 |
   awk -v target="$target" '
+    BEGIN { stage="startup" }
+    /^TASK / {
+      stage="preflight"
+      if (/Acquire the host lock/) stage="host-lock"
+      if (/Check available space/) stage="disk"
+      if (/Verify non-interactive backup database access/) stage="database-access"
+      if (/Create a dedicated backup root|Require a private directory|Reserve a new snapshot/) stage="storage"
+      if (/Stream the application/) stage="database-dump"
+      if (/Store configuration and media/) stage="archive"
+      if (/Release the empty host lock/) stage="unlock"
+    }
+    /^fatal: / && !failure { failure = /UNREACHABLE!/ ? "connection" : stage }
     /^PLAY RECAP / { recap++; next }
     recap && $2 == ":" {
       rows++
@@ -16,7 +28,7 @@ export ANSIBLE_NOCOLOR=1 ANSIBLE_STDOUT_CALLBACK=default
           $5 != "unreachable=0" || $6 != "failed=0") bad=1
     }
     END { if (recap != 1 || rows != 1 || bad) {
-      print "Missing or invalid backup recap for " target > "/dev/stderr"
+      print "Missing or invalid backup recap for " target " stage=" (failure ? failure : stage) > "/dev/stderr"
       exit 1
     }}'
 echo "Backup completed for $target"

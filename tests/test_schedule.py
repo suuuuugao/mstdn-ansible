@@ -26,3 +26,19 @@ class Schedule(unittest.TestCase):
                                         cwd=ROOT, text=True, capture_output=True, timeout=10)
                 self.assertEqual(result.returncode == 0, expected)
                 self.assertNotIn('private', result.stderr + result.stdout)
+
+    def test_safe_stage_survives_unlock(self):
+        with tempfile.TemporaryDirectory() as name:
+            exe = Path(name) / 'ansible-playbook'
+            exe.write_text("""#!/bin/sh
+echo 'TASK [mastodon_backup : Verify non-interactive backup database access before reserving a snapshot] ***'
+echo 'fatal: [demo]: FAILED! private-password'
+echo 'TASK [mastodon_operation : Release the empty host lock after success or failure] ***'
+exit 2
+""")
+            exe.chmod(0o700)
+            result = subprocess.run(['scripts/run-scheduled-backup', exe, 'inventory', 'demo'],
+                                    cwd=ROOT, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('stage=database-access', result.stderr)
+            self.assertNotIn('private-password', result.stdout + result.stderr)
