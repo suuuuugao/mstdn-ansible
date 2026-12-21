@@ -42,3 +42,23 @@ exit 2
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('stage=database-access', result.stderr)
             self.assertNotIn('private-password', result.stdout + result.stderr)
+
+    def test_loop_failure_before_unlock(self):
+        with tempfile.TemporaryDirectory() as name:
+            exe = Path(name) / 'ansible-playbook'
+            for task, expected in (("Check available space on each destination filesystem", "disk"),
+                                   ("Require selected regular files before reserving a backup", "source-files")):
+                with self.subTest(stage=expected):
+                    exe.write_text(f"""#!/bin/sh
+echo 'TASK [mastodon_operation : {task}] ***'
+echo 'failed: [demo] (item=private-file) => private-value'
+echo 'TASK [mastodon_operation : Release the empty host lock after success or failure] ***'
+echo 'fatal: [demo]: FAILED! private-error'
+exit 2
+""")
+                    exe.chmod(0o700)
+                    result = subprocess.run(['scripts/run-scheduled-backup', exe, 'inventory', 'demo'],
+                                            cwd=ROOT, text=True, capture_output=True, timeout=10)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(f'stage={expected}', result.stderr)
+                    self.assertNotIn('private', result.stdout + result.stderr)

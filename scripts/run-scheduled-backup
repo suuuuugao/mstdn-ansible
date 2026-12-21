@@ -13,6 +13,7 @@ export ANSIBLE_NOCOLOR=1 ANSIBLE_STDOUT_CALLBACK=default
     /^TASK / {
       stage="preflight"
       if (/Acquire the host lock/) stage="host-lock"
+      if (/Require selected regular files/) stage="source-files"
       if (/Check available space/) stage="disk"
       if (/Verify non-interactive backup database access/) stage="database-access"
       if (/Create a dedicated backup root|Require a private directory|Reserve a new snapshot/) stage="storage"
@@ -20,7 +21,7 @@ export ANSIBLE_NOCOLOR=1 ANSIBLE_STDOUT_CALLBACK=default
       if (/Store configuration and media/) stage="archive"
       if (/Release the empty host lock/) stage="unlock"
     }
-    /^fatal: / && !failure { failure = /UNREACHABLE!/ ? "connection" : stage }
+    /^(fatal|failed): / && !failure { failure = /UNREACHABLE!/ ? "connection" : stage }
     /^PLAY RECAP / { recap++; next }
     recap && $2 == ":" {
       rows++
