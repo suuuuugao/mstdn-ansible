@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scan tracked files for secrets and the CI dependencies for known advisories.
 
-Only the tool name, the result and a finding count are printed. Raw scanner
+Print only the tool name, status and aggregate counts. Raw scanner
 output and reports stay in a private temporary directory that is removed.
 """
 import hashlib
@@ -85,7 +85,7 @@ def scan_secrets(tree, tmp):
     findings = load(report)
     if code not in (0, GITLEAKS_FOUND) or not isinstance(findings, list) or (code and not findings):
         raise Incomplete("scanner error")
-    return len(findings)
+    return len(findings), None
 
 
 def scan_deps(tree, tmp):
@@ -110,22 +110,26 @@ def scan_deps(tree, tmp):
     findings = sum(len(pkg["vulns"]) for pkg in packages)
     if code and not (code == 1 and findings):
         raise Incomplete("audit error")
-    return findings
+    return findings, len(packages)
 
 
 def check(scan, tree, tmp):
     try:
-        count = scan(tree, tmp)
-        return f"FAIL (findings: {count})" if count else "pass"
+        count, audited = scan(tree, tmp)
+        status = f"FAIL (findings: {count})" if count else "pass"
+        if audited is not None:
+            status += f" (packages checked: {audited})"
+        return count == 0, status
     except Incomplete as error:
-        return f"FAIL (not completed: {error})"
+        return False, f"FAIL (not completed: {error})"
     except Exception as error:
         # Exception messages can quote source lines or credentials.
-        return f"FAIL (not completed: {type(error).__name__})"
+        return False, f"FAIL (not completed: {type(error).__name__})"
 
 
 def main(root=ROOT):
     results = {}
+    failed = False
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "tree"
         # Use the same index for both scans, even with unstaged local changes.
@@ -133,14 +137,15 @@ def main(root=ROOT):
             print("FAIL (snapshot missing or export failed)")
             return 1
         for name, scan in (("gitleaks", scan_secrets), ("pip-audit", scan_deps)):
-            results[name] = check(scan, tree, Path(tmp))
+            passed, results[name] = check(scan, tree, Path(tmp))
+            failed |= not passed
             print(f"{name}: {results[name]}", flush=True)
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
             print("## Security scan\n\n| Scanner | Result |\n|---|---|", file=report)
             for name, result in results.items():
                 print(f"| {name} | {result} |", file=report)
-    return int(any(result != "pass" for result in results.values()))
+    return int(failed)
 
 
 if __name__ == "__main__":

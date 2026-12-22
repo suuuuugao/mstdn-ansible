@@ -107,7 +107,7 @@ class SecurityScan(unittest.TestCase):
         result = self.scan()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue((self.fakes / "summary.md").is_file())
-        self.assertEqual(result.stdout, "gitleaks: pass\npip-audit: pass\n")
+        self.assertEqual(result.stdout, "gitleaks: pass\npip-audit: pass (packages checked: 1)\n")
 
     def test_staged_secret_fails_and_stays_hidden(self):
         (self.repo / "tracked.txt").write_text("key = FAKE_SECRET_VALUE\n")
@@ -116,16 +116,16 @@ class SecurityScan(unittest.TestCase):
         (self.repo / "tracked.txt").write_text("nothing here\n")
         result = self.scan()
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "gitleaks: FAIL (findings: 1)\npip-audit: pass\n")
+        self.assertEqual(result.stdout, "gitleaks: FAIL (findings: 1)\npip-audit: pass (packages checked: 1)\n")
 
     def test_advisories_fail_and_stay_hidden(self):
         result = self.scan(FAKE_AUDIT="2")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "gitleaks: pass\npip-audit: FAIL (findings: 2)\n")
+        self.assertEqual(result.stdout, "gitleaks: pass\npip-audit: FAIL (findings: 2) (packages checked: 1)\n")
 
     def test_scanner_errors_are_not_a_pass(self):
         cases = (
-            ({"FAKE_CRASH": "1"}, "gitleaks: FAIL (not completed: scanner error)\npip-audit: pass\n"),
+            ({"FAKE_CRASH": "1"}, "gitleaks: FAIL (not completed: scanner error)\npip-audit: pass (packages checked: 1)\n"),
             ({"FAKE_PIP_EXIT": "1"}, "gitleaks: pass\npip-audit: FAIL (not completed: dependency resolution failed)\n"),
             ({"FAKE_AUDIT": "crash"}, "gitleaks: pass\npip-audit: FAIL (not completed: audit error)\n"),
             ({"FAKE_AUDIT": "skip"}, "gitleaks: pass\npip-audit: FAIL (not completed: incomplete audit report)\n"),
