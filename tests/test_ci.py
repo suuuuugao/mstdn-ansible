@@ -10,7 +10,8 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-JOBS = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+JOBS = WORKFLOW["jobs"]
 
 
 class Validation(unittest.TestCase):
@@ -30,9 +31,16 @@ class Validation(unittest.TestCase):
         self.assertEqual(set(names), set(JOBS) - {"verify"})
         self.assertIn("security) python3 -I -B scripts/security_scan.py ;;", script)
 
+    def test_gate_runs_after_failures_with_read_only_access(self):
+        self.assertEqual(JOBS["verify"]["if"], "always() && github.event.repository.private == false")
+        self.assertEqual(WORKFLOW["permissions"], {"contents": "read"})
+        self.assertNotIn("permissions", JOBS["verify"])
+
     def test_security_skips_ansible_setup_and_tokens(self):
         text = (ROOT / ".github/workflows/stage.yml").read_text()
         steps = yaml.safe_load(text)["jobs"]["check"]["steps"]
+        checkout, = [step for step in steps if step.get("uses", "").startswith("actions/checkout@")]
+        self.assertIs(checkout["with"]["persist-credentials"], False)
         installs = [step for step in steps if step.get("name", "").startswith("Install")]
         self.assertEqual(len(installs), 2)
         for step in installs:
