@@ -96,7 +96,8 @@ PR、`main` と `feature/**` への push、毎日 12:37 JST、手動実行で動
 
 Gitleaks は空の一時ディレクトリを検査の起点とし、その下に Git インデックスの内容を展開します。
 リポジトリ内の `.gitleaks.toml` と `.gitleaksignore` も通常のファイルとして検査し、
-検査ルールや除外設定には使いません。
+検査ルールや除外設定には使いません。Gitleaks の標準ルールが `gitleaks.toml` を含むパスを除外するため、
+スクリプトは検査用の一時領域に限り、該当する設定ファイルを別名でも読み取ります。
 
 | 検査 | 範囲 | 結果を確認する場所 |
 |---|---|---|
@@ -125,8 +126,9 @@ scripts/ci security
 生のレポートは一時ディレクトリ内で処理し、成果物には残しません。
 
 - **gitleaks の検出** があれば、非公開の作業環境で `tmp=$(mktemp -d)` を実行し、
-  `git checkout-index --all --prefix="${tmp:?}/tree/tracked/"` でスナップショットを取り出します。同じ版の
-  `gitleaks` を PATH に用意し、一時ディレクトリで
+  `git checkout-index --all --prefix="${tmp:?}/tree/tracked/"` でスナップショットを取り出します。
+  `.gitleaks.toml` があれば検査用コピーに限り `tree/scan-settings.toml` などの別名でも置きます。
+  CI と同じ版の `gitleaks` を PATH に用意し、一時ディレクトリで
   `(cd "$tmp" && gitleaks dir --redact=100 --ignore-gitleaks-allow --verbose tree)` を実行して場所を確認します。
   調査後は一時コピーを削除します。値や周辺のコードを公開せず、流出した鍵は失効・再発行してください。
 - **pip-audit の検出** があれば、同じコミットの信頼できる作業コピーで

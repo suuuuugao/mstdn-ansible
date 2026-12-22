@@ -18,7 +18,7 @@ opts = dict(a.split("=", 1) for a in args if a.startswith("--") and "=" in a)
 tree = pathlib.Path(args[-1])
 if any((tree / name).exists() for name in (".gitleaks.toml", ".gitleaksignore")):
     sys.exit(1)
-hits = [line for f in sorted(tree.rglob("*")) if f.is_file()
+hits = [line for f in sorted(tree.rglob("*")) if f.is_file() and "gitleaks.toml" not in f.name
         for line in f.read_text().splitlines() if "FAKE_SECRET" in line]
 print("FAKE_STDOUT", hits)
 print("FAKE_STDERR", hits, file=sys.stderr)

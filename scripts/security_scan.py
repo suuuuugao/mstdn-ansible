@@ -79,6 +79,11 @@ def install_pip_audit(tmp):
 
 def scan_secrets(tree, tmp):
     gitleaks = fetch_gitleaks(tmp)
+    # The built-in allowlist skips paths containing gitleaks.toml. Give these
+    # files a second name outside the tracked subtree, in the private snapshot.
+    for index, config in enumerate((tree / "tracked").rglob("*gitleaks.toml")):
+        if not config.is_symlink() and config.is_file():
+            (tree / f"scan-settings-{index}.toml").hardlink_to(config)
     report = tmp / "gitleaks.json"
     code = run([gitleaks, "dir", "--no-banner", "--no-color", "--redact=100", "--ignore-gitleaks-allow",
                 f"--exit-code={GITLEAKS_FOUND}", "--report-format=json", f"--report-path={report}", tree], cwd=tmp)
