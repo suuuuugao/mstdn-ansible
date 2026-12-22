@@ -99,10 +99,12 @@ class UpdateGate(test_playbooks.PlaybookCase):
             with self.subTest(installed=installed):
                 self.mock_dependencies(**installed)
                 output = self.run_play("update", success=False, check=False)
-                for key, version in installed.items():
-                    state = "below_minimum" if version else "unknown"
-                    self.assertIn(f"{key} {state} (installed {version or 'unknown'}, required {self.required[key]})", output)
-                self.assertEqual(output.count(" (installed "), len(installed))
+                expected = {(key, "below_minimum" if version else "unknown") for key, version in installed.items()}
+                for key, state in expected:
+                    self.assertIn(f"{key} {state} (installed {installed[key] or 'unknown'}, required {self.required[key]})", output)
+                # Ansible prints the message more than once, so compare the reported names as a set.
+                reported = {tuple(part.split()[-2:]) for part in output.split(" (installed ")[:-1]}
+                self.assertEqual(reported, expected)
                 for hidden in ("fixture-pg-secret", "fixture-redis-secret", "private-output"):
                     self.assertNotIn(hidden, output)
                 self.assertFalse(self.marker.exists())
