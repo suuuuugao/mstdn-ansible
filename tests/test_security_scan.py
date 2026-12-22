@@ -18,7 +18,8 @@ opts = dict(a.split("=", 1) for a in args if a.startswith("--") and "=" in a)
 tree = pathlib.Path(args[-1])
 if any((tree / name).exists() for name in (".gitleaks.toml", ".gitleaksignore")):
     sys.exit(1)
-hits = [line for f in sorted(tree.rglob("*")) if f.is_file() and "gitleaks.toml" not in f.name
+hits = [line for f in sorted(tree.rglob("*")) if not f.is_symlink() and f.is_file()
+        and "gitleaks.toml" not in str(f.relative_to(tree))
         for line in f.read_text().splitlines() if "FAKE_SECRET" in line]
 print("FAKE_STDOUT", hits)
 print("FAKE_STDERR", hits, file=sys.stderr)
@@ -128,6 +129,22 @@ class SecurityScan(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("gitleaks: FAIL (findings: 2)", result.stdout)
         self.assertIn("pip-audit: pass", result.stdout)
+
+    def test_settings_backups_and_nested_files_are_scanned(self):
+        for name in (".gitleaks.toml.bak", "archive/gitleaks.toml.d/settings.txt"):
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("FAKE_SECRET_" + name)
+            self.git("add", name)
+        result = self.scan()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("gitleaks: FAIL (findings: 2)", result.stdout)
+
+    def test_settings_symlinks_are_not_followed(self):
+        (self.repo / ".gitleaks.toml").symlink_to(self.repo / "untracked.txt")
+        self.git("add", ".gitleaks.toml")
+        result = self.scan()
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_advisories_fail_and_stay_hidden(self):
         result = self.scan(FAKE_AUDIT="2")
