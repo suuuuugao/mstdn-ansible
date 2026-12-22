@@ -2,6 +2,9 @@
 
 ## 未リリース
 
+- [版の選択と自動テスト](docs/ci.md)を整理しました。検証対象を Playbook 変数で指定し、台帳・更新メモを生成できます。
+  GitHub Actions の 6 工程は個別に再実行できます。Gitea の Incus 試験でも同じ版を使います。
+
 - [v1.0.0 のリリースノート案](docs/v1.0.0-candidate.md)に移行手順と試験範囲をまとめました。
 - [未収録リリースの確認と下書き PR の作成](docs/release-review.md)、
   [リソースと Sidekiq の監視・通知](docs/monitoring.md)を追加しました。

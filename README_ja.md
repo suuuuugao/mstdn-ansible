@@ -1,7 +1,7 @@
 # Mastodon を Ansible で構築・運用する
 
 [![Ansible CI](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml)
-[English](README.md) · [変更履歴](CHANGELOG.md) · [Ansible のリリース手順](docs/releasing.md) · [AGPL-3.0](LICENSE)
+[English](README.md) · [変更履歴](CHANGELOG.md) · [版の選択と自動テスト](docs/ci.md) · [Ansible のリリース手順](docs/releasing.md) · [AGPL-3.0](LICENSE)
 
 Ubuntu 上で [Mastodon](https://joinmastodon.org/) をソースから構築し、systemd で Web・Sidekiq・Streaming を運用するための Playbook 集です。稼働確認、更新計画、バックアップ、DB 移行を含むアップグレード、復元を目的別に実行できます。
 
@@ -89,6 +89,9 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 チェックモードでも対象ホストで検査が実行されます。対象ホストに `pg_isready` と `redis-cli` を用意してください。上の例では PostgreSQL の接続受付と Redis の PING 応答を確認します。異常があれば結果を表示して失敗します。DB に接続して `SELECT 1` を実行する場合や、稼働中の版を API で照合する場合は[稼働確認の設定](roles/mastodon_healthcheck/README.md)を参照してください。
 
 ## 更新計画
+
+[検証対象の版](playbooks/vars/release.yml)を使う場合は `-e @playbooks/vars/release.yml` を指定できます。
+[新しいリリースを選ぶ手順と CI の見方](docs/ci.md)には、台帳の生成と全テストを実行する `scripts/ci` の使い方があります。
 
 以下は `v5.0.4` を調べる例です。[リリース別の要件と公式ノート](docs/releases.md)で移行先を選びます。
 

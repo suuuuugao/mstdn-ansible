@@ -36,10 +36,72 @@ class Convergence(unittest.TestCase):
                             cwd=ROOT, capture_output=True, text=True, timeout=10)
                         self.assertEqual(result.returncode == 0, expected, result.stderr)
 
+    def test_failed_stage_does_not_expose_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "ansible-playbook"
+            fake.write_text("""#!/bin/bash
+echo 'TASK [mastodon_app_packages : Install packages without changing yarn.lock] ***'
+echo 'fatal: [ci-target]: FAILED! private-marker'
+echo 'TASK [other : private-marker] ***'
+exit 2
+""")
+            fake.chmod(0o700)
+            result = subprocess.run(
+                ["bash", "scripts/run-convergence", "1", "ci-target", "inventory", "vault"],
+                env=dict(os.environ, PATH=tmp + ":" + os.environ["PATH"]),
+                cwd=ROOT, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("stage=yarn", result.stderr)
+            self.assertNotIn("private-marker", result.stdout + result.stderr)
+
     def test_cleanup_always(self):
         steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
         self.assertEqual(steps[-1]['if'], 'always()')
         self.assertIn('scripts/converge_job.py', WORKFLOW.read_text())
+
+    def test_runner_uses_the_venv_without_prior_activation(self):
+        steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
+        script = next(step['run'] for step in steps if 'scripts/converge_job.py' in step.get('run', ''))
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(HOME=tmp, PATH='/usr/bin:/bin', GITHUB_WORKSPACE=tmp)
+            result = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Missing ansible-playbook', result.stderr)
+            binary = Path(tmp) / '.local/ansible-venv/bin'
+            binary.mkdir(parents=True)
+            for name, code in [('python', 'exec ansible-playbook'), ('ansible-playbook', 'echo selected-venv')]:
+                exe = binary / name
+                exe.write_text('#!/bin/sh\n' + code + '\n')
+                exe.chmod(0o700)
+            # Render the one Gitea expression in the invocation with a test hostname.
+            script = script.replace('${{ steps.vars.outputs.name }}', 'mstdn-ci-2204-123-1')
+            result = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'selected-venv')
+
+    def test_runner_serializes_builds_and_releases_after_failure(self):
+        steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
+        script = next(step['run'] for step in steps if 'scripts/converge_job.py' in step.get('run', ''))
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / '.local/ansible-venv/bin'
+            binary.mkdir(parents=True)
+            for name in ('python', 'ansible-playbook'):
+                exe = binary / name
+                exe.write_text("""#!/bin/bash
+mkdir "$HOME/running" || exit 71
+sleep 0.3
+rmdir "$HOME/running"
+exit "$FAKE_STATUS"
+""")
+                exe.chmod(0o700)
+            jobs = []
+            for index, status in enumerate((1, 0, 0)):
+                env = dict(HOME=tmp, PATH='/usr/bin:/bin', GITHUB_WORKSPACE=tmp, FAKE_STATUS=str(status))
+                rendered = script.replace('${{ steps.vars.outputs.name }}', f'mstdn-ci-2204-{index}-1')
+                jobs.append(subprocess.Popen(['bash', '-c', rendered], env=env, text=True, stderr=subprocess.PIPE))
+            for job, expected in zip(jobs, (1, 0, 0)):
+                _, errors = job.communicate(timeout=12)
+                self.assertEqual(job.returncode, expected, errors)
 
     def test_no_inventory_for_empty_secret(self):
         import runpy
@@ -72,9 +134,14 @@ test "$(stat -c %a "$3")" = 600
 test "$(stat -c %a "$7")" = 600
 test "$(cat "$7")" = "private-$5"
 grep -q "private-$5" "$3"
-grep -q 'mastodon_app_version: v4.7.2' "$3"
-grep -q 'mastodon_ruby_version: 4.0.6' "$3"
-grep -q 'mastodon_node_version: 24.22.2' "$3"
+python3 - "$3" <<'PYTHON'
+import pathlib, sys, yaml
+target = yaml.safe_load(pathlib.Path("playbooks/vars/release.yml").read_text())
+actual = next(iter(yaml.safe_load(pathlib.Path(sys.argv[1]).read_text())["all"]["hosts"].values()))
+assert all(actual[k] == v for k, v in target.items())
+assert actual['mastodon_app_low_memory_yarn'] is True
+assert actual['mastodon_app_bundle_jobs'] == 1
+PYTHON
 echo "$3" >> "$TMPDIR/paths"
 echo "private-$5"
 sleep 0.1

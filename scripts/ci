@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Same stages on a developer machine and the public GitHub runner.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-all}" in
+  all)
+    failed=()
+    for stage in lint tests release pg14 pg15 pg16; do
+      echo "== $stage =="
+      bash scripts/ci "$stage" || failed+=("$stage")
+    done
+    if (( ${#failed[@]} )); then
+      echo "Failed stages: ${failed[*]}" >&2
+      exit 1
+    fi
+    ;;
+  lint)
+    yamllint --strict .
+    ansible-lint --offline
+    for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/test.yml; do
+      ansible-playbook -i localhost, "$play" --syntax-check
+    done
+    ;;
+  tests) python3 -B -m unittest discover -s tests -v ;;
+  release) python3 -B tests/release_candidate.py -v ;;
+  pg14|pg15|pg16)
+    repeat=0
+    if [[ "$1" == pg15 ]]; then repeat=1; fi
+    PG_MAJOR="${1#pg}" DRILL_REPEAT=$repeat bash tests/restore-drill.sh
+    ;;
+  *) echo 'Usage: scripts/ci [all|lint|tests|release|pg14|pg15|pg16]' >&2; exit 2 ;;
+esac

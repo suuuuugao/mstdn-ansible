@@ -26,12 +26,19 @@ def run(host):
     required = [*CREDENTIALS.values(), 'ANSIBLE_VAULT_PASSWORD']
     if any(not os.getenv(key, '').strip() for key in required):
         raise SystemExit('Missing or empty convergence secret')
+    from release_target import validated_target
+
+    pins = validated_target()
+    print(f"Testing {pins['mastodon_app_version']} with Ruby {pins['mastodon_ruby_version']} "
+          f"and Node.js {pins['mastodon_node_version']}", flush=True)
     settings = dict(
         ansible_connection='community.general.incus', ansible_incus_remote='local',
         ansible_incus_project='mstdn-ci', ansible_user='root', ansible_pipelining=False,
         ansible_become_flags='', ansible_become_method='su',
         # The temporary inventory has no group_vars adjacent to it.
-        mastodon_app_version='v4.7.2', mastodon_ruby_version='4.0.6', mastodon_node_version='24.22.2',
+        **pins,
+        # Three guests share a small CI host. Do not change inventory defaults.
+        mastodon_app_low_memory_yarn=True, mastodon_app_bundle_jobs=1,
         mastodon_db_user_password='{{ mastodon_pg_password }}',
         mastodon_app_local_domain='mstdn-ci.example.com', mastodon_redis_hostname='localhost',
         mastodon_redis_port=6379, mastodon_pg_hostname='/var/run/postgresql',

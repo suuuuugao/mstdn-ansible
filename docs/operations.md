@@ -48,18 +48,11 @@ python3 -m venv "$HOME/.venvs/mstdn-ci"
 source "$HOME/.venvs/mstdn-ci/bin/activate"
 python3 -m pip install -r requirements-ci.txt
 ansible-galaxy collection install -r requirements.yml
-yamllint --strict .
-ansible-lint --offline
-for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/test.yml; do
-  ansible-playbook -i localhost, "$play" --syntax-check || exit 1
-done
-python3 -B -m unittest discover -s tests -v
+scripts/ci
 ```
 
-ロールの反復テストでは一時ディレクトリと代替コマンドを使い、2 回目に変更がないことや設定・鍵が保持されることを確かめます。
-Docker が使える環境では `PG_MAJOR=14 bash tests/restore-drill.sh` と
-`PG_MAJOR=16 bash tests/restore-drill.sh` で、ネットワークから隔離した PostgreSQL の復元も確認できます。
-GitHub Actions の検証ジョブは公開リポジトリの標準 Ubuntu ランナーで実行します。
+[工程一覧と個別の再実行](ci.md)を参照してください。
+復元試験には Docker が必要です。運用インベントリや本番の認証情報は使用しません。
 
 ## 共通設定と運用ロールの優先順位
 
@@ -105,8 +98,15 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 2 回目に変更が残っていればジョブは失敗します。GitHub Actions の実行ホストと
 [別 VM での更新・復元試験](../lab/native/README.md)の結果は、この検査の代用にはなりません。
 
-検証用インベントリはリポジトリ外に作るため、対象版を `scripts/converge_job.py` に明示します。
-Mastodon 4.7.2、Ruby 4.0.6、Node.js 24.22.2 を使用します。
+[検証対象の版](../playbooks/vars/release.yml)を確認し、リポジトリ外に一時インベントリを生成します。
+[ジョブ](../.gitea/workflows/convergence.yml)はランナーの `~/.local/ansible-venv/bin` を優先し、
+その環境の Python と ansible-playbook を使います。
+並行するゲストのメモリ使用量を抑えるため、一時インベントリでは `mastodon_app_low_memory_yarn: true` と
+`mastodon_app_bundle_jobs: 1` を指定します。通常のインベントリの値は変更しません。
+同じホストでは全ジョブを専用の共通ユーザーで実行します。ゲスト作成後は
+`flock` で 1 台分の初回構築と再適用をまとめて実行します。
+待ち時間は最大 60 分、ジョブ全体は 90 分です。終了時にロックを解放します。
+失敗時は `stage=yarn` などの固定した工程名とゲスト名を確認してください。
 管理ホストには Ansible の community.postgresql と community.general の両方が必要です。
 `images:ubuntu/<版>/cloud` からゲストを起動し、DB の初期化や投稿の試験は別の VM で行います。
 

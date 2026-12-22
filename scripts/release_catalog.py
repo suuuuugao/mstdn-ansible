@@ -6,9 +6,21 @@ from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-BRANCHES = ("4.3", "4.4", "4.5", "4.6", "4.7", "5.0")
 RELEASE = "https://github.com/mastodon/mastodon/releases/tag/"
 RAW = "https://raw.githubusercontent.com/mastodon/mastodon/"
+
+
+def release_series(tags):
+    versions = set()
+    for tag in tags:
+        if not re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", tag):
+            raise ValueError("Expected a stable Mastodon tag")
+        versions.add(tuple(map(int, tag[1:].split(".")[:2])))
+    return tuple(f"{major}.{minor}" for major, minor in sorted(versions))
+
+
+def known_releases():
+    return json.loads((ROOT / "playbooks/vars/releases.json").read_text())["mastodon_releases"]
 
 
 def fetch(cache, path):
@@ -23,8 +35,8 @@ def fetch(cache, path):
     return local.read_text(encoding="utf-8")
 
 
-def catalog(cache):
-    for series in BRANCHES:
+def catalog(cache, additional=()):
+    for series in release_series([*known_releases(), *additional]):
         changelog = fetch(cache, f"stable-{series}/CHANGELOG.md")
         sections = re.split(r"^## ", changelog, flags=re.M)
         entries = {}
@@ -32,8 +44,10 @@ def catalog(cache):
             match = re.match(r"\[(" + re.escape(series) + r"\.(\d+))\] - (\d{4}-\d\d-\d\d)", section)
             if match:
                 version, patch, date = match.groups()
+                if int(patch) in entries:
+                    raise ValueError(f"Duplicate release in {series}")
                 entries[int(patch)] = ("v" + version, date, section)
-        if not entries or sorted(entries) != list(range(max(entries) + 1)):
+        if not entries or sorted(entries) != list(range(len(entries))):
             raise ValueError(f"Missing releases in {series}")
         for _, (tag, date, section) in sorted(entries.items()):
             package = json.loads(fetch(cache, tag + "/package.json"))

@@ -1,0 +1,41 @@
+---
+name: Run one validation stage
+'on':
+  workflow_call:
+    inputs:
+      stage:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.repository.private == false
+    name: ${{ inputs.stage }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # Include the base parent of the PR merge so removed versions are detectable.
+          fetch-depth: 2
+      - name: Install pinned Ansible tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r requirements-ci.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Install the PostgreSQL collection
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Run the same checks as scripts/ci
+        env:
+          STAGE: ${{ inputs.stage }}
+          CATALOG_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci "$STAGE"
+      - name: Compare the catalog with upstream releases
+        if: >-
+          ${{ !cancelled() && inputs.stage == 'release' &&
+              (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        run: python3 -B scripts/check_releases.py

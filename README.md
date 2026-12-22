@@ -1,7 +1,7 @@
 # Mastodon on Ubuntu with Ansible
 
 [![Ansible CI](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml)
-[日本語](README_ja.md) · [Changelog](CHANGELOG.md) · [Release process (Japanese)](docs/releasing.md) · [AGPL-3.0](LICENSE)
+[日本語](README_ja.md) · [Changelog](CHANGELOG.md) · [CI and release selection (Japanese)](docs/ci.md) · [Release process (Japanese)](docs/releasing.md) · [AGPL-3.0](LICENSE)
 
 Install [Mastodon](https://joinmastodon.org/) from source and run Web, Sidekiq and Streaming as systemd services. Each playbook handles one operation, so you can check a running instance, plan an upgrade or verify a backup independently.
 
@@ -90,6 +90,10 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 The probes run even in check mode. The target needs `pg_isready` to check whether PostgreSQL accepts connections and `redis-cli` to send a Redis PING. The example enables strict mode so any failed check fails the play. See [health check settings](roles/mastodon_healthcheck/README.md) to run `SELECT 1` or verify the running version through the instance API.
 
 ## Plan an upgrade
+
+To use the [reviewed release pins](playbooks/vars/release.yml), pass `-e @playbooks/vars/release.yml` in place of the target override below.
+Use `python3 scripts/release_review.py --prepare` to generate missing catalog entries and notes after editing the pins.
+Run `scripts/ci` for all six local checks, including the isolated Docker restore drills. CI never deploys to a server.
 
 Choose a target from the [release matrix and upstream notes](docs/releases.md). This example uses `v5.0.4`.
 
