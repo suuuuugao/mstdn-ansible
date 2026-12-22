@@ -131,13 +131,16 @@ def main(root=ROOT):
     results = {}
     failed = False
     with tempfile.TemporaryDirectory() as tmp:
-        tree = Path(tmp) / "tree"
+        # Gitleaks reads config and ignores from its scan root. Keep that root
+        # private and scan tracked configuration files as ordinary inputs.
+        snapshot = Path(tmp) / "snapshot"
+        tree = snapshot / "tracked"
         # Use the same index for both scans, even with unstaged local changes.
         if run(["git", "checkout-index", "--all", f"--prefix={tree}/"], cwd=root) or not tree.is_dir():
             print("FAIL (snapshot missing or export failed)")
             return 1
-        for name, scan in (("gitleaks", scan_secrets), ("pip-audit", scan_deps)):
-            passed, results[name] = check(scan, tree, Path(tmp))
+        for name, scan, source in (("gitleaks", scan_secrets, snapshot), ("pip-audit", scan_deps, tree)):
+            passed, results[name] = check(scan, source, Path(tmp))
             failed |= not passed
             print(f"{name}: {results[name]}", flush=True)
     if os.getenv("GITHUB_STEP_SUMMARY"):

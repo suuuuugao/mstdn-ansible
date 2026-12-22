@@ -16,6 +16,8 @@ import json, os, pathlib, sys
 args = sys.argv[1:]
 opts = dict(a.split("=", 1) for a in args if a.startswith("--") and "=" in a)
 tree = pathlib.Path(args[-1])
+if any((tree / name).exists() for name in (".gitleaks.toml", ".gitleaksignore")):
+    sys.exit(1)
 hits = [line for f in sorted(tree.rglob("*")) if f.is_file()
         for line in f.read_text().splitlines() if "FAKE_SECRET" in line]
 print("FAKE_STDOUT", hits)
@@ -118,6 +120,15 @@ class SecurityScan(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "gitleaks: FAIL (findings: 1)\npip-audit: pass (packages checked: 1)\n")
 
+    def test_repository_config_is_scanned_as_data(self):
+        for name in (".gitleaks.toml", ".gitleaksignore"):
+            (self.repo / name).write_text("FAKE_SECRET_CONFIG")
+            self.git("add", name)
+        result = self.scan()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("gitleaks: FAIL (findings: 2)", result.stdout)
+        self.assertIn("pip-audit: pass", result.stdout)
+
     def test_advisories_fail_and_stay_hidden(self):
         result = self.scan(FAKE_AUDIT="2")
         self.assertEqual(result.returncode, 1)
@@ -149,6 +160,23 @@ class Pins(unittest.TestCase):
         self.assertRegex(security_scan.GITLEAKS_VERSION, r"^\d+\.\d+\.\d+$")
         self.assertRegex(security_scan.GITLEAKS_SHA256, r"^[a-f0-9]{64}$")
         self.assertRegex(security_scan.PIP_AUDIT, r"^pip-audit==\d+\.\d+\.\d+$")
+
+    def test_unsupported_platform_never_downloads_a_binary(self):
+        with (mock.patch.object(security_scan.platform, "machine", return_value="other"),
+              mock.patch.object(security_scan.urllib.request, "urlopen") as download,
+              tempfile.TemporaryDirectory() as tmp):
+            with self.assertRaisesRegex(security_scan.Incomplete, "Linux x86_64"):
+                security_scan.fetch_gitleaks(Path(tmp))
+            download.assert_not_called()
+
+    def test_download_error_fails_without_printing_the_exception(self):
+        with (mock.patch.object(security_scan.platform, "system", return_value="Linux"),
+              mock.patch.object(security_scan.platform, "machine", return_value="x86_64"),
+              mock.patch.object(security_scan.urllib.request, "urlopen", side_effect=OSError("FAKE_ERROR")),
+              tempfile.TemporaryDirectory() as tmp):
+            passed, message = security_scan.check(security_scan.scan_secrets, Path(tmp), Path(tmp))
+            self.assertFalse(passed)
+            self.assertEqual(message, "FAIL (not completed: download failed)")
 
     def test_wrong_checksum_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp, \
