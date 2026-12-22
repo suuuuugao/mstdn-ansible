@@ -27,7 +27,8 @@ jobs:
     runs-on: incus-host
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      # The Gitea runner stays on the v4 line.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: Select guest and verify the requested Ubuntu release
         id: vars

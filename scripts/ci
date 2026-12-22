@@ -17,7 +17,7 @@ case "${1:-all}" in
   lint)
     yamllint --strict .
     ansible-lint --offline
-    for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/test.yml; do
+    for play in mastodon_setup.yml playbooks/*.yml roles/*/tests/*.yml; do
       ansible-playbook -i localhost, "$play" --syntax-check
     done
     ;;

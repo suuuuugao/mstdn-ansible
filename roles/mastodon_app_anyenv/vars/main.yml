@@ -1,4 +1,9 @@
 ---
+# Full commit SHAs from the official repositories. See README.md before changing them.
+# https://github.com/anyenv/anyenv
+mastodon_app_anyenv_version: 5c58783a9f94e8c6d474fd43c07e2dd8224e1814
+# https://github.com/anyenv/anyenv-install
+mastodon_app_anyenv_install_version: efc79ef27c1148f427a00baaa920e3e97c6d2051
 mastodon_app_anyenv_rbenv: "{{ mastodon_app_anyenv_path }}/envs/rbenv"
 mastodon_app_anyenv_nodenv: "{{ mastodon_app_anyenv_path }}/envs/nodenv"
 mastodon_app_anyenv_ruby_bin: "{{ mastodon_app_anyenv_rbenv }}/versions/{{ mastodon_ruby_version }}/bin"
