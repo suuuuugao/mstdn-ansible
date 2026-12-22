@@ -79,6 +79,30 @@ exit 2
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), 'selected-venv')
 
+    def test_runner_serializes_builds_and_releases_after_failure(self):
+        steps = yaml.safe_load(WORKFLOW.read_text())['jobs']['converge']['steps']
+        script = next(step['run'] for step in steps if 'scripts/converge_job.py' in step.get('run', ''))
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / '.local/ansible-venv/bin'
+            binary.mkdir(parents=True)
+            for name in ('python', 'ansible-playbook'):
+                exe = binary / name
+                exe.write_text("""#!/bin/bash
+mkdir "$HOME/running" || exit 71
+sleep 0.3
+rmdir "$HOME/running"
+exit "$FAKE_STATUS"
+""")
+                exe.chmod(0o700)
+            jobs = []
+            for index, status in enumerate((1, 0, 0)):
+                env = dict(HOME=tmp, PATH='/usr/bin:/bin', GITHUB_WORKSPACE=tmp, FAKE_STATUS=str(status))
+                rendered = script.replace('${{ steps.vars.outputs.name }}', f'mstdn-ci-2204-{index}-1')
+                jobs.append(subprocess.Popen(['bash', '-c', rendered], env=env, text=True, stderr=subprocess.PIPE))
+            for job, expected in zip(jobs, (1, 0, 0)):
+                _, errors = job.communicate(timeout=12)
+                self.assertEqual(job.returncode, expected, errors)
+
     def test_no_inventory_for_empty_secret(self):
         import runpy
         import sys

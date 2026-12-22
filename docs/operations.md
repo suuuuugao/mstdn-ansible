@@ -103,6 +103,9 @@ ansible-playbook -i "$inventory" playbooks/install.yml --limit staging --check -
 その環境の Python と ansible-playbook を使います。
 並行するゲストのメモリ使用量を抑えるため、一時インベントリでは `mastodon_app_low_memory_yarn: true` と
 `mastodon_app_bundle_jobs: 1` を指定します。通常のインベントリの値は変更しません。
+同じホストでは全ジョブを専用の共通ユーザーで実行します。ゲスト作成後は
+`flock` で 1 台分の初回構築と再適用をまとめて実行します。
+待ち時間は最大 60 分、ジョブ全体は 90 分です。終了時にロックを解放します。
 失敗時は `stage=yarn` などの固定した工程名とゲスト名を確認してください。
 管理ホストには Ansible の community.postgresql と community.general の両方が必要です。
 `images:ubuntu/<版>/cloud` からゲストを起動し、DB の初期化や投稿の試験は別の VM で行います。

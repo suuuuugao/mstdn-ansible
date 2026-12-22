@@ -67,6 +67,13 @@ jobs:
             exit 1
           fi
           export PATH="$bin:$PATH"
+          # All Incus jobs on this host use the same runner account.
+          umask 077
+          mkdir -p "$HOME/.cache/mstdn-ansible"
+          exec 9>"$HOME/.cache/mstdn-ansible/convergence.lock"
+          echo "Waiting for the shared Incus build slot" >&2
+          flock --wait 3600 9 || { echo "Timed out waiting for the Incus build slot" >&2; exit 1; }
+          echo "Starting both convergence runs" >&2
           "$bin/python" scripts/converge_job.py "${{ steps.vars.outputs.name }}"
 
       - name: Cleanup (always)
