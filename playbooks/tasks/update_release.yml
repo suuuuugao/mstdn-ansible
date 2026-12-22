@@ -57,6 +57,27 @@
       - mastodon_update_plan.steps is sequence and mastodon_update_plan.steps is not string
     fail_msg: "Inspect {{ mastodon_update_state }} and finish the interrupted upgrade first."
 
+- name: Compare PostgreSQL, Redis, libvips and FFmpeg with the target release
+  ansible.builtin.include_role:
+    name: mastodon_app_packages
+    tasks_from: inspect_requirements
+
+- name: Stop before saving the plan when a server or media dependency is too old or unverified
+  vars:
+    mastodon_update_unmet: >-
+      {{ mastodon_app_packages_requirements.stdout | from_json | dict2items
+         | selectattr('key', 'in', ['postgresql', 'redis', 'libvips', 'ffmpeg'])
+         | rejectattr('value.status', 'in', ['ok', 'not_specified']) | list }}
+  ansible.builtin.assert:
+    that: mastodon_update_unmet | length == 0
+    fail_msg: >-
+      {{ mastodon_app_version }} requirements are not met.
+      {% for item in mastodon_update_unmet -%}
+      {{ item.key }} {{ item.value.status }} (installed {{ item.value.installed or 'unknown' }},
+      required {{ item.value.minimum }}). {% endfor %}
+      Packages are not upgraded automatically. Prepare below_minimum items and resolve unknown ones
+      with playbooks/plan.yml as described in docs/upgrade.md, then run the same target again.
+
 - name: Confirm a recoverable generation before the first change or retry
   ansible.builtin.import_tasks: update_backup.yml
 

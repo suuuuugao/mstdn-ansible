@@ -10,21 +10,8 @@
   become: true
   become_user: "{{ mastodon_app_user_name }}"
   block:
-    - name: Install anyenv and its installation definitions once
-      ansible.builtin.git:
-        repo: "{{ item.repo }}"
-        dest: "{{ item.dest }}"
-        update: false
-        version: HEAD # noqa: latest[git]
-      loop:
-        - repo: https://github.com/anyenv/anyenv.git
-          dest: "{{ mastodon_app_anyenv_path }}"
-        - repo: https://github.com/anyenv/anyenv-install.git
-          dest: ~/.config/anyenv/anyenv-install
-      register: mastodon_app_anyenv_checkout
-      retries: 3
-      delay: 10
-      until: mastodon_app_anyenv_checkout is succeeded
+    - name: Check out the pinned anyenv sources
+      ansible.builtin.import_tasks: checkout.yml
 
     - name: Initialize anyenv in the user's shell profile
       ansible.builtin.blockinfile:

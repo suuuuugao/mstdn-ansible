@@ -105,7 +105,27 @@ class PlaybookCase(unittest.TestCase):
                               mastodon_app_repository=str(origin), mastodon_app_services=["drill-web", "drill-worker"],
                               mastodon_app_rbenv_root=str(self.directory / "ruby"), mastodon_update_health_retries=0,
                               mastodon_app_yarn_bin=str(self.directory / "yarn"))
+        self.mock_dependencies()
         return simulate
+
+    def mock_dependencies(self, **installed):
+        """Answer the version probes with the target's own minimum. None simulates a failing client."""
+        minimum = json.loads((ROOT / "playbooks/vars/releases.json").read_text())[
+            "mastodon_releases"][self.variables["mastodon_app_version"]]["minimum"]
+        clients = {
+            "postgresql": ("psql", "{} (fixture)"), "redis": ("redis", "redis_version:{}"),
+            "libvips": ("vips", "vips-{}"), "ffmpeg": ("ffmpeg", "ffmpeg version {}-fixture"),
+        }
+        (self.directory / "deps").mkdir(exist_ok=True)
+        for key, (option, line) in clients.items():
+            version = installed.get(key, minimum.get(key))
+            if version and "." not in version:
+                version += ".0"
+            exe = self.directory / "deps" / option
+            body = f"echo '{line.format(version)}'" if version else "echo private-output; exit 2"
+            exe.write_text(f"#!/bin/sh\n{body}\n")
+            exe.chmod(0o700)
+            self.variables[f"mastodon_plan_{option}_bin"] = str(exe)
 
 
 class Playbooks(PlaybookCase):

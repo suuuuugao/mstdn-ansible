@@ -103,6 +103,8 @@ ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
 
 `plan.yml` はチェックアウト中のソースから版を読み取ります。途中のリリースに必要な作業と `mastodon_plan_missing_runtime` を確認し、必要な Ruby・Node.js・Bundler・Yarn を先に準備します。既定の anyenv 配下にない場合は `mastodon_app_rbenv_root` と `mastodon_app_yarn_bin` を指定します。
 
+PostgreSQL・Redis・libvips・FFmpeg に最低要件がある場合、`update.yml` は下限未満または版を確認できないときに停止します。事前に [検査結果と対処方法](docs/upgrade.md#更新時の停止と確認方法)を確認してください。
+
 ## バックアップと復元の事前確認
 
 [操作端末で定期バックアップを有効にする手順](docs/backup-operations.md)も用意しています。

@@ -58,7 +58,8 @@ GitHub Actions は公開リポジトリの標準 Ubuntu ランナーで、リポ
 - GitHub の release 工程では Ubuntu 22.04・24.04・26.04 の情報を模擬し、
   空の作業用ディレクトリで構築前検査を実行します。更新元は選択版より番号が小さく、
   公開日が選択版以前のうち最大の版です。ローカル Git と代替コマンドで `plan.yml` と
-  `update.yml` を実行し、チェックアウト、再起動、再適用時の変更 0 件を確認します。
+  `update.yml` を実行し、依存先の版が不明な場合の停止、チェックアウト、再起動、
+  再適用時の変更 0 件を確認します。
 - [Gitea の夜間ジョブ](operations.md#incus-で対象-os-ごとの収束を検査する)は、
   専用ランナー上の Incus で実際の Ubuntu 3 世代に選択版を構築し、もう一度適用します。
   Gitea には同じコミットを取り込みます。検証用コピーを作る場合は、ワークフローとスクリプトに加え、
@@ -82,3 +83,85 @@ ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
 動作中のランタイム、バックアップと復元手順を照合してから[更新手順](upgrade.md)に進みます。
 対象版を指定する箇所では同じ `-e @playbooks/vars/release.yml` を使えます。
 [プロジェクトの正式公開](releasing.md)とサーバーへの適用はそれぞれ手動で判断します。
+
+## main の保護と必須チェック
+
+`suuuuugao/mstdn-ansible` の `main` にはリポジトリのルールセット `main` を適用しています。
+設定は[リポジトリの Rulesets](https://github.com/suuuuugao/mstdn-ansible/settings/rules) で管理します。
+
+| 項目 | 設定 |
+|---|---|
+| 対象 | `refs/heads/main` のみ（`enforcement: active`） |
+| 例外 | なし（`bypass_actors` は空。管理者にも適用） |
+| 変更方法 | PR 必須。必要な承認数は 0 で、直接 push はできない |
+| 禁止する操作 | ブランチ削除（`deletion`）、強制 push（`non_fast_forward`） |
+| 必須チェック | `verify`（提供元は GitHub Actions、`integration_id` 15368） |
+| 同期 | マージ前に PR を最新の `main` へ追従させる（`strict_required_status_checks_policy: true`） |
+
+自動マージは無効です。差分と検査結果を確認してからマージしてください。
+
+### マージできないとき
+
+対象の PR ブランチで、対象リポジトリのアカウントを確認してから実行します。
+
+```bash
+test "$(gh api user --jq .login)" = suuuuugao || exit 1
+gh api repos/suuuuugao/mstdn-ansible/rules/branches/main
+gh pr checks --required
+gh pr view --json mergeStateStatus,statusCheckRollup
+```
+
+- 検査が未完了・失敗・キャンセルの場合は、PR の **Checks** から各工程の結果を開きます。
+  [上の表](#何を試験するか)で再現し、原因を修正して push します。一時的な障害なら失敗したジョブを再実行します。
+- PR が最新の `main` に追従していない場合は、PR ブランチに `main` を取り込んで再検査します。
+- `verify` が「Expected」のままなら、[CI 定義](../.github/workflows/ci.yml)のジョブ名と
+  提供元を上表と照合します。ジョブ名の変更時は、新旧のチェックを一時的に併設し、
+  新しいチェックの成功を確認してから必須チェックを切り替えます。
+
+### 設定を復旧する
+
+管理者が **Settings → Rules → Rulesets** で対象、例外、ルールを上表と照合し、差分を修正します。
+ルールセットが失われた場合は上表に従い、対象を `main` に限定して再作成します。
+復旧後は有効なルールを API で再取得し、PR が検査中にはマージできず、成功後にマージできることを確認します。
+
+## GitHub Actions の既定権限
+
+リポジトリの既定値は `default_workflow_permissions: read`、`can_approve_pull_request_reviews: false` です。
+権限指定を省いたワークフローの `GITHUB_TOKEN` は読み取り専用になり、Actions から PR の作成や承認はできません。
+既存の 2 つのワークフローは引き続き `permissions: contents: read` を明示し、
+checkout は `persist-credentials: false` で資格情報を作業ツリーに残しません。
+
+```bash
+gh api repos/suuuuugao/mstdn-ansible/actions/permissions/workflow
+```
+
+**Settings → Actions → General → Workflow permissions** で上記の設定を復旧できます。
+設定を変えたら PR の CI と、定期実行と同じ上流確認を含む手動実行（`gh workflow run ci.yml --ref main`）の
+両方が成功することを確認します。書き込みが必要なワークフローを追加する場合も既定値は変えず、
+そのジョブの `permissions` に必要な権限だけを指定します。
+Issue と下書き PR を作る書き込みは Actions では行いません。[専用ホストとの違い](release-review.md#github-actions-との権限の違い)を参照してください。
+
+## Dependabot のアラートとセキュリティ更新
+
+このリポジトリでは Dependabot alerts と Dependabot security updates を有効にしています。
+定期的な機能更新（`.github/dependabot.yml` による version updates）は導入していません。
+
+```bash
+gh api repos/suuuuugao/mstdn-ansible/dependency-graph/sbom --jq '.sbom.packages[].name'  # 依存関係グラフ
+gh api -i repos/suuuuugao/mstdn-ansible/vulnerability-alerts       # 204 なら有効、404 なら無効
+gh api repos/suuuuugao/mstdn-ansible/automated-security-fixes      # enabled: true
+gh api --paginate 'repos/suuuuugao/mstdn-ansible/dependabot/alerts?state=open' --jq 'length'  # ページごとの件数
+```
+
+2026-12-22 に依存関係グラフと SBOM を照合しました。初回の集計では CI 用パッケージのアラートが 1 件ありました。
+有効化直後は集計に時間がかかるため、更新後の件数は上記のコマンドで再確認してください。
+
+| 対象 | 検出結果と確認先 |
+|---|---|
+| [requirements-ci.txt](../requirements-ci.txt) | `ansible-core`、`ansible-lint`、`yamllint` を検出。間接依存は一覧に含まれない |
+| [GitHub Actions](../.github/workflows/stage.yml) | `actions/checkout` を検出。Gitea 側の固定値は[別途確認](../roles/mastodon_app_anyenv/README.md#取得元の固定と更新) |
+| [requirements.yml](../requirements.yml) | 一覧に含まれないため [community.postgresql のリリース](https://github.com/ansible-collections/community.postgresql/releases)を確認 |
+| Mastodon、Ruby、Node.js、OS パッケージ | 一覧に含まれないため[公式の告知](#リリースを追う手順)と各ホストの更新状況を確認 |
+
+アラートの内容は **Security** タブで確認し、未修正の問題の詳細を公開 Issue やログに転記しないでください。
+セキュリティ更新の PR も通常の PR と同じく、差分をレビューし、`verify` 成功後にマージします。

@@ -1,0 +1,19 @@
+---
+# update: false keeps an existing checkout untouched even after the pins change.
+- name: Install anyenv and its installation definitions once
+  ansible.builtin.git:
+    repo: "{{ item.repo }}"
+    dest: "{{ item.dest }}"
+    update: false
+    version: "{{ item.version }}"
+  loop:
+    - repo: https://github.com/anyenv/anyenv.git
+      dest: "{{ mastodon_app_anyenv_path }}"
+      version: "{{ mastodon_app_anyenv_version }}"
+    - repo: https://github.com/anyenv/anyenv-install.git
+      dest: ~/.config/anyenv/anyenv-install
+      version: "{{ mastodon_app_anyenv_install_version }}"
+  register: mastodon_app_anyenv_checkout
+  retries: 3
+  delay: 10
+  until: mastodon_app_anyenv_checkout is succeeded

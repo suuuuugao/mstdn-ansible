@@ -39,6 +39,32 @@ systemd、nginx、PostgreSQL の設定や起動状態は変更しません。
 各ビルド定義が対応していることを確認してください。チェックモードでは
 ソースの読み込みとランタイムの実行を省きます。
 
+## 取得元の固定と更新
+
+新規構築では anyenv と anyenv-install を [vars/main.yml](vars/main.yml) の完全なコミット SHA で
+取得します。固定値は新規の取得だけに使い、導入済みの環境は固定値を変えても更新しません。
+Mastodon、Ruby、Node.js の版選択には関係せず、通常の版選択は引き続き
+[release.yml](../../playbooks/vars/release.yml) に集約します。
+
+| 対象 | 確認元 | 固定箇所 |
+|---|---|---|
+| anyenv | <https://github.com/anyenv/anyenv> | `mastodon_app_anyenv_version` |
+| anyenv-install | <https://github.com/anyenv/anyenv-install> | `mastodon_app_anyenv_install_version` |
+| actions/checkout v7（GitHub） | <https://github.com/actions/checkout> | [stage.yml](../../.github/workflows/stage.yml) |
+| actions/checkout v4（Gitea） | 同上 | [convergence.yml](../../.gitea/workflows/convergence.yml) |
+
+更新するときは次の順で進めます。
+
+1. 公式リポジトリの GitHub API で SHA を確認します。タグは注釈付きの場合があるため、
+   タグではなくコミットの SHA を使います。
+   `https://api.github.com/repos/anyenv/anyenv/commits/master`、
+   `https://api.github.com/repos/actions/checkout/commits/<タグ>` のように取得します。
+2. 現在の固定値との差分を `https://github.com/<所有者>/<リポジトリ>/compare/<旧>...<新>` で確認します。
+3. 固定値を書き換えます。ワークフローでは SHA の後ろのコメントに対応する版を残します。
+   Gitea のランナーは v4 系で確認しているため、系列を変える場合はランナーとの互換性を先に確認します。
+4. `python3 -m unittest tests.test_anyenv_role` で固定漏れと、新規取得・再実行時の挙動を確認します。
+5. GitHub の CI と Gitea の convergence を実行し、両方の checkout と新規構築が通ることを確認します。
+
 ## ビルド依存と外部サービス
 
 [共通のビルド依存](vars/main.yml) は 3 世代で利用可能な `libidn-dev` を使います。

@@ -8,6 +8,8 @@
       - mastodon_app_path is abs
       - mastodon_node_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
       - mastodon_ruby_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+      - mastodon_app_anyenv_version is match('^[0-9a-f]{40}$')
+      - mastodon_app_anyenv_install_version is match('^[0-9a-f]{40}$')
 
 - name: Read the release requirements before modifying the runtime
   become: true

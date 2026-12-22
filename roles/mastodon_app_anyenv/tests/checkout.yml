@@ -1,0 +1,9 @@
+---
+- name: Exercise the pinned anyenv checkout
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check out anyenv and its installation definitions
+      ansible.builtin.include_role:
+        name: mastodon_app_anyenv
+        tasks_from: checkout.yml
