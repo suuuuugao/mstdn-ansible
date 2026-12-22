@@ -92,6 +92,8 @@ ansible-playbook -i "$inventory" playbooks/check.yml --limit staging --check
 
 [検証対象の版](playbooks/vars/release.yml)を使う場合は `-e @playbooks/vars/release.yml` を指定できます。
 [新しいリリースを選ぶ手順と CI の見方](docs/ci.md)には、台帳の生成と全テストを実行する `scripts/ci` の使い方があります。
+Linux x86-64 では [`scripts/ci security`](docs/ci.md#セキュリティスキャン) でステージ済みファイルの秘密情報と CI の依存関係を検査できます。
+Python・Ruby・GitHub Actions の解析結果は [CodeQL](https://github.com/suuuuugao/mstdn-ansible/security/code-scanning) で確認できます。
 
 以下は `v5.0.4` を調べる例です。[リリース別の要件と公式ノート](docs/releases.md)で移行先を選びます。
 

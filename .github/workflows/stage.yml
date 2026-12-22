@@ -22,12 +22,15 @@ jobs:
           persist-credentials: false
           # Include the base parent of the PR merge so removed versions are detectable.
           fetch-depth: 2
+      # The security stage installs its own scanners in private directories.
       - name: Install pinned Ansible tools
+        if: inputs.stage != 'security'
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -r requirements-ci.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Install the PostgreSQL collection
+        if: inputs.stage != 'security'
         run: ansible-galaxy collection install -r requirements.yml
       - name: Run the same checks as scripts/ci
         env:

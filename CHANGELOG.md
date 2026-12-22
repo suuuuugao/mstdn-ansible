@@ -2,6 +2,8 @@
 
 ## 未リリース
 
+- [セキュリティスキャン](docs/ci.md#セキュリティスキャン)を CI に追加しました。秘密情報と Python 依存関係の検査を必須にし、CodeQL で Python・Ruby・GitHub Actions を解析します。
+
 - [更新前の検査](docs/upgrade.md#更新時の停止と確認方法)で、最低要件がある PostgreSQL・Redis・libvips・FFmpeg が下限未満または判定不能の場合、更新と再開を停止します。
 - [anyenv と checkout](roles/mastodon_app_anyenv/README.md#取得元の固定と更新) をコミット単位で固定しました。既存の anyenv は自動更新しません。
 - [main の保護と必須チェック](docs/ci.md#main-の保護と必須チェック)を設定し、Actions の既定権限と Dependabot の検出範囲を記録しました。

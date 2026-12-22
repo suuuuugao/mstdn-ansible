@@ -30,11 +30,12 @@
 
 [CI 定義](../.github/workflows/ci.yml)の各工程は独立して動きます。必須工程が 1 件でも失敗、キャンセル、
 スキップされると `verify` は成功しません。ローカルではリポジトリ直下で `scripts/ci` を実行すると
-全 6 工程を順に試し、最後に失敗した工程を表示します。復元試験には Docker が必要です。
+全 7 工程を順に試し、最後に失敗した工程を表示します。復元試験には Docker が必要です。
 
 | 工程 | 確認する内容 | 手元で再実行 |
 |---|---|---|
 | lint | YAML、Ansible lint、全 Playbook とロールの構文 | `scripts/ci lint` |
+| [security](#セキュリティスキャン) | Gitleaks による秘密情報の検出、pip-audit による CI の直接・間接依存の照合 | `scripts/ci security` |
 | tests | 単体試験、既存版の回帰、異常時の再開と再適用、台帳と版別メモの一致 | `scripts/ci tests` |
 | release | 選択版と依存要件、3 OS の構築前検査、直前の版からの模擬更新と再適用 | `scripts/ci release` |
 | pg14 | PostgreSQL 14 の退避と復元、管理者所有の拡張 | `scripts/ci pg14` |
@@ -51,7 +52,7 @@ CATALOG_BASE_SHA="$(git rev-parse main)" scripts/ci release
 毎日 03:37 UTC（12:37 JST）と手動実行では、release 工程でさらに `python3 scripts/check_releases.py` を実行します。
 新系列の stable ブランチ公開前は main の見出しも使って検出します。台帳への取り込みは stable ブランチの公開後に行います。
 未収録の安定版は Summary に列挙され、この工程は失敗します。外部照合を再現するにはこのコマンドも実行します。
-GitHub Actions は公開リポジトリの標準 Ubuntu ランナーで、リポジトリは読み取り専用です。
+Ansible validation は公開リポジトリの標準 Ubuntu ランナーで動き、リポジトリは読み取り専用です。
 
 ### GitHub Actions と実環境での違い
 
@@ -83,6 +84,51 @@ ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
 動作中のランタイム、バックアップと復元手順を照合してから[更新手順](upgrade.md)に進みます。
 対象版を指定する箇所では同じ `-e @playbooks/vars/release.yml` を使えます。
 [プロジェクトの正式公開](releasing.md)とサーバーへの適用はそれぞれ手動で判断します。
+
+## セキュリティスキャン
+
+[Ansible validation](https://github.com/suuuuugao/mstdn-ansible/actions/workflows/ci.yml) の **security** は
+PR、`main` と `feature/**` への push、毎日 12:37 JST、手動実行で動きます。
+検出や検査の失敗があると `verify` が失敗し、PR のマージを止めます。
+結果は Actions の Summary と **security** のログで確認します。
+
+| 検査 | 範囲 | 結果を確認する場所 |
+|---|---|---|
+| [Gitleaks](https://github.com/gitleaks/gitleaks) | Git インデックスにあるファイルの内容。過去のコミット、未追跡ファイル、ステージ前の差分は含まない | security |
+| [pip-audit](https://github.com/pypa/pip-audit) | [requirements-ci.txt](../requirements-ci.txt) を実行時に解決した Python パッケージ。間接依存も含む | security |
+| [CodeQL](https://docs.github.com/en/code-security/concepts/code-scanning/setup-types) | Python、Ruby、GitHub Actions の静的解析 | [Code scanning](https://github.com/suuuuugao/mstdn-ansible/security/code-scanning) と PR の Checks |
+
+CodeQL はこのリポジトリの GitHub 標準セットアップです。`main` への push、同じリポジトリから
+`main` を対象にした PR、直近に活動がある場合の週次スキャンで動きます。
+`scripts/ci security` と必須の `verify` には含まれません。フォーク由来の PR では標準セットアップの対象外です。
+Ansible の YAML は従来どおり lint 工程で検査します。サーバーへの接続、Vault の復号、本番への適用は行いません。
+
+### 手元で検査する
+
+検査したい変更をステージし、リポジトリ直下から実行します。Linux x86-64、Git、Python 3.12 と venv、
+GitHub Releases と PyPI への接続が必要です。
+
+```bash
+git diff --cached --stat
+scripts/ci security
+```
+
+### 失敗したとき
+
+公開ログと Summary にはツール名、成否、検出件数または失敗した工程を表示します。
+生のレポートは一時ディレクトリ内で処理し、成果物には残しません。
+
+- **gitleaks の検出** があれば、非公開の作業環境で `tmp=$(mktemp -d)` を実行し、
+  `git checkout-index --all --prefix="${tmp:?}/tree/"` でスナップショットを取り出します。同じ版の
+  `gitleaks dir --redact=100 --ignore-gitleaks-allow --verbose "$tmp/tree"` で場所を確認します。
+  調査後は一時コピーを削除します。値や周辺のコードを公開せず、流出した鍵は失効・再発行してください。
+- **pip-audit の検出** があれば、同じコミットの信頼できる作業コピーで
+  `pip-audit --strict -r requirements-ci.txt` を実行し、対象のパッケージと修正版を確認します。
+  間接依存は解決時点で変わるため、再現時は Python の版と解決された依存の版も確認します。
+- **not completed** は検査が完了しなかったことを示します。ダウンロード、チェックサム、パッケージ解決、
+  照合先の状態を確認し、原因を解消して再実行します。版を更新するときは
+  [スキャン処理](../scripts/security_scan.py)の固定値を見直し、Gitleaks の SHA-256 は
+  [公式リリース](https://github.com/gitleaks/gitleaks/releases)で照合します。
 
 ## main の保護と必須チェック
 
@@ -158,7 +204,7 @@ gh api --paginate 'repos/suuuuugao/mstdn-ansible/dependabot/alerts?state=open' -
 
 | 対象 | 検出結果と確認先 |
 |---|---|
-| [requirements-ci.txt](../requirements-ci.txt) | `ansible-core`、`ansible-lint`、`yamllint` を検出。間接依存は一覧に含まれない |
+| [requirements-ci.txt](../requirements-ci.txt) | `ansible-core`、`ansible-lint`、`yamllint` を検出。間接依存は [security 工程](#セキュリティスキャン)で照合 |
 | [GitHub Actions](../.github/workflows/stage.yml) | `actions/checkout` を検出。Gitea 側の固定値は[別途確認](../roles/mastodon_app_anyenv/README.md#取得元の固定と更新) |
 | [requirements.yml](../requirements.yml) | 一覧に含まれないため [community.postgresql のリリース](https://github.com/ansible-collections/community.postgresql/releases)を確認 |
 | Mastodon、Ruby、Node.js、OS パッケージ | 一覧に含まれないため[公式の告知](#リリースを追う手順)と各ホストの更新状況を確認 |

@@ -35,6 +35,7 @@ Mastodon 本体の対象は `mastodon_app_version` に指定します。
 - [ ] 対象の完全なコミット ID と前回の公開版、変更した Issue・PR を記録した。
 - [ ] [CI 定義](../.github/workflows/ci.yml)に合わせて依存を固定し、YAML・Ansible の lint、
       全 Playbook の構文、単体試験、隔離した PostgreSQL 14・15・16 の復元を実行した。
+- [ ] [security 工程](ci.md#セキュリティスキャン)の成功と CodeQL の解析結果を確認した。
 - [ ] 対象コミットの CI の実行 URL を記録した。追加修正があれば対象を更新し再検査した。
 - [ ] [Ubuntu の実測](ubuntu-validation.md)、[PostgreSQL の移行](postgresql-upgrade.md)、
       [OS 更新後の修復](ubuntu-upgrade.md)のうち、変更に影響する経路を再確認した。

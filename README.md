@@ -93,7 +93,9 @@ The probes run even in check mode. The target needs `pg_isready` to check whethe
 
 To use the [reviewed release pins](playbooks/vars/release.yml), pass `-e @playbooks/vars/release.yml` in place of the target override below.
 Use `python3 scripts/release_review.py --prepare` to generate missing catalog entries and notes after editing the pins.
-Run `scripts/ci` for all six local checks, including the isolated Docker restore drills. CI never deploys to a server.
+Run `scripts/ci` for all seven checks, including the isolated Docker restore drills. CI never deploys to a server.
+Use [`scripts/ci security`](docs/ci.md#セキュリティスキャン) on Linux x86-64 to check staged files for secrets and audit CI dependencies.
+[CodeQL](https://github.com/suuuuugao/mstdn-ansible/security/code-scanning) analyzes Python, Ruby and GitHub Actions separately.
 
 Choose a target from the [release matrix and upstream notes](docs/releases.md). This example uses `v5.0.4`.
 

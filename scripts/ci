@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 case "${1:-all}" in
   all)
     failed=()
-    for stage in lint tests release pg14 pg15 pg16; do
+    for stage in lint tests release pg14 pg15 pg16 security; do
       echo "== $stage =="
       bash scripts/ci "$stage" || failed+=("$stage")
     done
@@ -28,5 +28,6 @@ case "${1:-all}" in
     if [[ "$1" == pg15 ]]; then repeat=1; fi
     PG_MAJOR="${1#pg}" DRILL_REPEAT=$repeat bash tests/restore-drill.sh
     ;;
-  *) echo 'Usage: scripts/ci [all|lint|tests|release|pg14|pg15|pg16]' >&2; exit 2 ;;
+  security) python3 -I -B scripts/security_scan.py ;;
+  *) echo 'Usage: scripts/ci [all|lint|tests|release|pg14|pg15|pg16|security]' >&2; exit 2 ;;
 esac

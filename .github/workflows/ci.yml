@@ -46,10 +46,15 @@ jobs:
     uses: ./.github/workflows/stage.yml
     with:
       stage: pg16
+  security:
+    name: Secrets and dependency advisories
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: security
 
   verify:
     if: always() && github.event.repository.private == false
-    needs: [lint, tests, release, pg14, pg15, pg16]
+    needs: [lint, tests, release, pg14, pg15, pg16, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
