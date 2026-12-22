@@ -175,6 +175,8 @@ libvips と FFmpeg を対象ホストのアプリユーザーで検査します�
 同じ DB 名・ユーザー名・接続先・ポート、Redis 接続先を設定して実行してください。
 権限が必要な場合は Vault に保管した `mastodon_pg_password` と `mastodon_redis_password` を
 利用します。クライアントの標準出力や認証情報は報告に含めません。
+SSH 接続ユーザーとアプリユーザーが異なる場合も、[既定の設定](../ansible.cfg)で
+`pipelining=true` を使うと、検査スクリプトを一時ファイルで共有せずに実行できます。
 
 | status | 読み方 | `update.yml` |
 |---|---|---|

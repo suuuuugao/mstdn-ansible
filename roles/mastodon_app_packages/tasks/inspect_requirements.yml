@@ -24,9 +24,15 @@
         port: "{{ mastodon_redis_port | default(6379) }}"
       ffmpeg: "{{ mastodon_plan_ffmpeg_bin | default('ffmpeg') }}"
       vips: "{{ mastodon_plan_vips_bin | default('') }}"
-  ansible.builtin.script:
-    cmd: "{{ playbook_dir }}/files/requirements_probe.py {{ mastodon_requirements_input | to_json | quote }}"
-    executable: /usr/bin/python3
+  # With pipelining, stdin avoids sharing a script file between the SSH and application users.
+  ansible.builtin.command:
+    expand_argument_vars: false
+    chdir: /
+    argv:
+      - /usr/bin/python3
+      - "-"
+      - "{{ mastodon_requirements_input | to_json }}"
+    stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/requirements_probe.py') }}"
   become: true
   become_user: "{{ mastodon_app_user_name }}"
   environment: >-
