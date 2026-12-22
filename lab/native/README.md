@@ -42,7 +42,7 @@ ssh -F "$D/ssh.conf" lab 'curl -fsS http://127.0.0.1:8080/health'
 1. 上記と同じ CPU、メモリ、スワップ設定の amd64 KVM ゲストを用意する。ホスト名は mastodon-jammy、ディスクは今回 65 GiB。sudo 可能な SSH ユーザーと、ホームが /home/mastodon の mastodon ユーザーを作る。ホスト鍵を固定し、専用インベントリの native_mastodon_lab グループには ansible_host=127.0.0.1 ansible_port=22472 の SSH 接続先を 1 台だけ登録する。
 2. ホストで `bash lab/native/download "$D/inputs"` を実行する。ハッシュ確認済みの中身をゲストの /inputs、lab/native ディレクトリをゲストの /tmp/native に転送する。ゲストで `sudo bash /tmp/native/prepare-guest` を実行する。このスクリプトでは依存ソフトもゲスト内でコンパイルする。
 3. ホストの非公開ディレクトリで使う設定を `python3 -B lab/native/seed_env.py "$D/guest.env"` で新規生成する（cryptography が必要）。ゲストの /home/mastodon/shared/env に所有者 mastodon、モード 0600 で配置する。本番の設定やデータは持ち込まない。
-4. ansible-core 2.20.5 で次を実行する。各段階の成功を確認してから次に進む。空の環境からまとめて実行する場合は mastodon_native_action=all を使える。
+4. [requirements-ci.txt](../../requirements-ci.txt) で固定した版の ansible-core で次を実行する。各段階の成功を確認してから次に進む。空の環境からまとめて実行する場合は mastodon_native_action=all を使える。
 
 ```bash
 ansible-playbook -i "$D/hosts.ini" playbooks/native_lab.yml -e mastodon_native_action=install
