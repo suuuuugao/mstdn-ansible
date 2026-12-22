@@ -20,7 +20,8 @@ class InitialSetup(unittest.TestCase):
             bundle.write_text("""#!/bin/sh
 echo "$*" >> calls
 case "$*" in
-  *runner*|*'ruby -'*) test "$EXPECTED_DB" = example && test ! -f reject ;;
+  'exec ruby -')
+    cat > stdin && test "$EXPECTED_DB" = example && test ! -f reject ;;
   *assets:precompile*) exit 1 ;;
 esac
 """)
@@ -37,6 +38,12 @@ esac
                 self.assertEqual(result.returncode, status, result.stdout + result.stderr)
                 return result.stdout
 
+            def assert_script_received():
+                received = root / 'stdin'
+                script = ROOT / 'roles/mastodon_app_packages/files/empty-database.rb'
+                self.assertEqual(received.read_text().rstrip(), script.read_text().rstrip())
+                received.unlink()
+
             run(2)
             run(0, '--check')
             calls = root / 'calls'
@@ -44,9 +51,11 @@ esac
             settings['mastodon_initialize_confirm'] = 'example'
             (root / 'reject').touch()
             run(2)
+            assert_script_received()
             self.assertNotIn('schema:load', calls.read_text())
             (root / 'reject').unlink()
             run(0)
+            assert_script_received()
             self.assertEqual(calls.read_text().count('schema:load'), 1)
             settings['mastodon_initialize_action'] = 'activate'
             self.assertNotIn('Install validated service definitions', run(2))
