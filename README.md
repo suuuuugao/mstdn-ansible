@@ -105,6 +105,8 @@ ansible-playbook -i "$inventory" playbooks/plan.yml --limit staging --check \
 
 `plan.yml` reads the version from the checked-out source. Review the intervening release steps and `mastodon_plan_missing_runtime`. Prepare the required Ruby, Node.js, Bundler and Yarn versions before upgrading. Set `mastodon_app_rbenv_root` and `mastodon_app_yarn_bin` if they are outside the default anyenv tree.
 
+Check the [dependency report](docs/upgrade.md#更新時の停止と確認方法) before updating. When the target release specifies a minimum for PostgreSQL, Redis, libvips or FFmpeg, `update.yml` stops if the installed version is too old or cannot be verified.
+
 ## Back up and verify a snapshot
 
 [Configure optional daily backups on the Ansible controller](docs/backup-operations.md).

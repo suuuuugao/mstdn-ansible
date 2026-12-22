@@ -67,14 +67,19 @@ class Candidate(test_playbooks.PlaybookCase):
         self.mock_services()
         self.prepare_upgrade((previous[1:], self.tag[1:]), self.pins["mastodon_ruby_version"],
                              self.pins["mastodon_node_version"])
-        self.variables.update(self.pins, mastodon_update_external_backup_id="release-fixture",
-                              mastodon_plan_psql_bin="/bin/false", mastodon_plan_redis_bin="/bin/false",
-                              mastodon_plan_vips_bin="/bin/false", mastodon_plan_ffmpeg_bin="/bin/false")
+        self.variables.update(self.pins, mastodon_update_external_backup_id="release-fixture")
+        # Failing clients must stop the update. The default fixture then reports the ledger minimum itself.
+        self.mock_dependencies(postgresql=None, redis=None, libvips=None, ffmpeg=None)
         plan = self.run_play("plan")
         self.assertIn(f'"installed_source": "{previous}"', plan)
         self.assertIn(f'"target": "{self.tag}"', plan)
         self.assertIn('"compatible": true', plan)
-        self.run_play("update")
+        blocked = self.run_play("update", success=False)
+        for name in ("postgresql", "redis"):
+            self.assertIn(f"{name} unknown (installed unknown, required {self.rows[self.tag]['minimum'][name]})", blocked)
+        self.assertNotIn("private-output", blocked)
+        self.mock_dependencies()
+        self.assertNotIn("requirements are not met", self.run_play("update"))
         self.run_play("update", check=False)
         app = self.directory / "live"
         tag = subprocess.check_output(["git", "describe", "--tags", "--exact-match"], cwd=app, text=True).strip()

@@ -14,12 +14,14 @@ ansible-playbook -i ~/inventory.yml playbooks/plan.yml --limit example --check -
 ```
 
 1. `mastodon_app_path`（既定は `/home/mastodon/live`）の `lib/mastodon/version.rb` から数値 3 要素を読みます。プロセスの稼働版や独自のビルド識別子は判定しません。公式安定版が対象です。
-2. [版ごとの更新メモ](releases.md)にある指定版の依存要件を表示します。`ruby` は rbenv が選択する指定版、`minimum` はリリースノート由来の要件です。各サービスの実際のバージョンは別途照合してください。
+2. [版ごとの更新メモ](releases.md)にある指定版の依存要件を表示します。`ruby` は rbenv が選択する指定版、`minimum` はリリースノート由来の要件です。実測結果は[バージョン照合](#更新前のバージョン照合)で確認できます。
 3. ソース版より上で、指定版までに公開された各版のノートを番号順に確認します。表示順は全パッチを順にインストールする指示ではありません。マイナー版をまたぐときは各 x.y.0 の要件と移行手順も確認してください。
-4. `mastodon_plan_missing_runtime` に、更新ロールが使う未検出パスが表示されます。既定の anyenv 以外ではインベントリに `mastodon_app_rbenv_root`（例 `/home/mastodon/.rbenv`）と `mastodon_app_yarn_bin`（例 `/usr/bin/yarn`）を指定します。不足がなければアプリ実行ユーザーで Ruby・Node.js の版と bundle・Yarn の実行権限を検査します。Node.js が Yarn と別のディレクトリなら `mastodon_app_node_bin_dir` も指定してください。DB の要件、バックアップの復元可否、サービス構成の一致は別途確認が必要です。
+4. `mastodon_plan_missing_runtime` に、更新ロールが使う未検出パスが表示されます。既定の anyenv 以外ではインベントリに `mastodon_app_rbenv_root`（例 `/home/mastodon/.rbenv`）と `mastodon_app_yarn_bin`（例 `/usr/bin/yarn`）を指定します。不足がなければアプリ実行ユーザーで Ruby・Node.js の版と bundle・Yarn の実行権限を検査します。Node.js が Yarn と別のディレクトリなら `mastodon_app_node_bin_dir` も指定してください。DB の拡張や設定、バックアップの復元可否、サービス構成の一致は別途確認が必要です。
 
 `playbooks/update.yml` も開始前に同じ照合を行い、未登録版・降格・必要なパスの不足で停止します。
+PostgreSQL・Redis・libvips・FFmpeg が対象版の下限を満たさない場合や判定できない場合も、[更新前に停止](#更新前のバージョン照合)します。
 この制御は `install.yml` や `mastodon_setup.yml` には適用されません。構築用の既定値を稼働中サーバーに適用しないでください。
+
 ## 既存のインスタンスを更新する
 
 初回構築は `mastodon_setup.yml` から [install.yml](../playbooks/install.yml) を呼び出します。
@@ -174,14 +176,39 @@ libvips と FFmpeg を対象ホストのアプリユーザーで検査します�
 権限が必要な場合は Vault に保管した `mastodon_pg_password` と `mastodon_redis_password` を
 利用します。クライアントの標準出力や認証情報は報告に含めません。
 
-| status | 読み方 |
-|---|---|
-| ok | 台帳の下限以上。Ruby は別途リリースが固定した版との一致も確認 |
-| below_minimum | 下限を満たさないため、更新前に依存関係を準備 |
-| unknown | 実行不可、認証失敗、タイムアウト、版の形式などを確認 |
-| not_specified | 台帳に下限の記載がないため測定を省略 |
+| status | 読み方 | `update.yml` |
+|---|---|---|
+| ok | 台帳の下限以上。Ruby は別途リリースが固定した版との一致も確認 | 継続 |
+| below_minimum | 下限を満たさないため、更新前に依存関係を準備 | 停止 |
+| unknown | 実行不可、認証失敗、タイムアウト、版の形式などを確認 | 停止 |
+| not_specified | 台帳に下限の記載がないため測定を省略 | 継続 |
 
 `mastodon_plan_psql_bin`、`mastodon_plan_redis_bin`、`mastodon_plan_ffmpeg_bin`、
 `mastodon_plan_vips_bin` で個別の実行ファイルを指定できます。
 libvips の既定は動的リンカーが解決する libvips.so.42 です。
-実測と台帳の比較は事前確認用です。更新処理は自動でパッケージを更新しません。
+
+### 更新時の停止と確認方法
+
+`update.yml` は版の変更または未完了の更新記録がある場合に、同じ検査で PostgreSQL・Redis・libvips・FFmpeg を
+対象版の台帳と照合します。Ruby と Node.js は従来どおり別の検査で判定します。
+`below_minimum` または `unknown` が 1 件でもあると、更新記録の新規作成、checkout、依存更新、
+マイグレーション、再起動の前に停止し、対象名・実測版・必要版を表示します。`--check` でも同じです。
+操作ロックは解放され、中断した更新の記録はそのまま残ります。同じ版で未完了の記録がない再実行では照合しません。
+
+- `below_minimum` は依存関係を更新してから同じ対象版で再実行します。更新処理は自動でパッケージを更新しません。
+  PostgreSQL のメジャー更新などは、バックアップと各ディストリビューションの手順に沿って別途実施してください。
+- `unknown` は下限を満たすか確認できていない状態です。このまま継続する設定はありません。
+  `plan.yml` が `ok` を返すまで原因を取り除いてください。`not_specified` は下限未指定として継続します。
+
+`unknown` の場合は対象ホストでアプリユーザーとして次を確認し、インベントリの値を直してから
+`plan.yml` を再実行します。認証情報をコマンドラインや報告に残さないでください。
+
+| 対象 | 確認すること |
+|---|---|
+| PostgreSQL | `psql` の場所（`mastodon_plan_psql_bin`）、`mastodon_pg_hostname`・`mastodon_pg_port`・`mastodon_pg_username`・`mastodon_pg_name`、Vault の `mastodon_pg_password`。`psql -XAtw … -c 'SHOW server_version'` が 8 秒以内に版を返すこと |
+| Redis | `redis-cli` の場所（`mastodon_plan_redis_bin`）、`mastodon_redis_hostname`・`mastodon_redis_port`、Vault の `mastodon_redis_password`。`redis-cli … INFO server` に `redis_version` が含まれること |
+| libvips | `libvips.so.42` をアプリユーザーが読み込めること。別の場所にある場合は `vips --version` を返す実行ファイルを `mastodon_plan_vips_bin` に指定 |
+| FFmpeg | `/usr/local/bin`・`/usr/bin`・`/bin` のいずれかにある `ffmpeg -version` が数値の版を返すこと。別の場所や独自ビルドは `mastodon_plan_ffmpeg_bin` で指定 |
+
+版の表記が数値（例 `7.0.2`、`n7.0.2`）で始まらない開発版ビルドなどは `unknown` になります。
+公式の版番号を返す実行ファイルを指定してください。

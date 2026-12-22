@@ -2,6 +2,11 @@
 
 ## 未リリース
 
+- [更新前の検査](docs/upgrade.md#更新時の停止と確認方法)で、最低要件がある PostgreSQL・Redis・libvips・FFmpeg が下限未満または判定不能の場合、更新と再開を停止します。
+- [anyenv と checkout](roles/mastodon_app_anyenv/README.md#取得元の固定と更新) をコミット単位で固定しました。既存の anyenv は自動更新しません。
+- [main の保護と必須チェック](docs/ci.md#main-の保護と必須チェック)を設定し、Actions の既定権限と Dependabot の検出範囲を記録しました。
+- セキュリティ更新として CI の ansible-core を 2.20.12 に更新しました。検証 VM の手順は [requirements-ci.txt](requirements-ci.txt) の版を参照します。
+
 - [版の選択と自動テスト](docs/ci.md)を整理しました。検証対象を Playbook 変数で指定し、台帳・更新メモを生成できます。
   GitHub Actions の 6 工程は個別に再実行できます。Gitea の Incus 試験でも同じ版を使います。
 
