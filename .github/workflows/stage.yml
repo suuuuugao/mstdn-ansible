@@ -31,7 +31,26 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Install the PostgreSQL collection
         if: inputs.stage != 'security'
-        run: ansible-galaxy collection install -r requirements.yml
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/galaxy-install.log"
+          if ansible-galaxy collection install -r requirements.yml 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          grep -Eq 'HTTP Code: 5[0-9]{2}([^0-9]|$)' "$log" || exit 1
+
+          # Only substitute the exact collection release pinned in requirements.yml.
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+          expected = {"collections": [{"name": "community.postgresql", "version": "5.1.5"}]}
+          if yaml.safe_load(Path("requirements.yml").read_text()) != expected:
+              raise SystemExit("Update the Git fallback to match requirements.yml")
+          PY
+          echo "::warning::Galaxy returned 5xx. Installing community.postgresql 5.1.5 from GitHub."
+          ref=b71ac53bb95a8d04686c103b02be80b358e6fd9b
+          repo=https://github.com/ansible-collections/community.postgresql.git
+          ansible-galaxy collection install --offline "git+$repo,$ref"
       - name: Run the same checks as scripts/ci
         env:
           STAGE: ${{ inputs.stage }}
